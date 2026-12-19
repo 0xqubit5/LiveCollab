@@ -144,7 +144,7 @@ Built with **Tailwind CSS v4** and **Framer Motion**:
 ### Development Environment
 
 ```bash
-git clone https://github.com/Rakesh2901/LiveCollab.git
+git clone https://github.com/0xqubit5/LiveCollab.git
 cd LiveCollab
 
 # Install standard dependencies
@@ -176,7 +176,7 @@ npm start
 ## 👨‍💻 Author
 
 **Rakesh**
-- GitHub: [@Rakesh2901](https://github.com/Rakesh2901)
+- GitHub: [@0xqubit5](https://github.com/0xqubit5)
 - LinkedIn: [@Rakesh](https://www.linkedin.com/in/rakesh-712923324/)
 
 *Made with ❤️ by Rakesh*
