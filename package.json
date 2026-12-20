@@ -1,5 +1,5 @@
 {
-  "name": "LiveCollab",
+  "name": "livecollab",
   "version": "0.3.4",
   "private": true,
   "type": "module",
@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
-    "@samasante/liquid-glass": "^0.1.1",
     "@types/file-saver": "^2.0.7",
     "axios": "^1.13.2",
     "clsx": "^2.1.1",
@@ -28,9 +27,7 @@
     "socket.io-client": "^4.8.3",
     "tailwind-merge": "^3.4.0",
     "tailwindcss-animate": "^1.0.7",
-    "ts-node": "^10.9.2",
-    "tsx": "^4.21.0",
-    "typescript": "^5"
+    "tsx": "^4.21.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -44,5 +41,15 @@
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "description": "Real-time code collaboration platform for developers",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0xqubit5/LiveCollab.git"
+  },
+  "keywords": [],
+  "bugs": {
+    "url": "https://github.com/0xqubit5/LiveCollab/issues"
+  },
+  "homepage": "https://github.com/0xqubit5/LiveCollab#readme"
 }

@@ -1,36 +1,40 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { nanoid } from 'nanoid';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Code2, Users, ArrowRight, Zap, Shield, Globe, Laptop,
-  GraduationCap, Briefcase, ChevronDown, Check, Sparkles,
-  GitBranch, Terminal, Play, Share2, Command, Cpu,
-  SquareChevronRight
+  Users, ArrowRight, Zap, Shield, Globe,
+  ChevronDown, Sparkles,
+  Terminal, Share2, Command, Cpu
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import StartNowScreen from '../components/StartNowScreen';
+import { useAuth } from '../components/AuthProvider';
+import UserDashboard from '../components/UserDashboard';
 
-export default function Home() {
+  export default function Home() {
   const router = useRouter();
-  const [roomId, setRoomId] = useState("");
+  const { isAuthenticated } = useAuth();
+  const [isStartOpen, setIsStartOpen] = useState(false);
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
 
-  const createRoom = () => {
-    const id = nanoid(10);
-    router.push(`/room/${id}`);
-  };
-
-  const joinRoom = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!roomId.trim()) return;
-    let id = roomId.trim();
-    if (id.includes('/')) {
-      id = id.replace(/\/+$/, '');
-      id = id.split('/').pop() || id;
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("openStart") === "1") {
+      window.history.replaceState({}, "", "/");
+      queueMicrotask(() => setIsStartOpen(true));
     }
-    router.push(`/room/${id}`);
+  }, [isAuthenticated]);
+
+  const handleStartNow = () => {
+    if (!isAuthenticated) {
+      router.push('/login?next=start');
+      return;
+    }
+    setIsStartOpen(true);
   };
 
   const fadeInUp = {
@@ -53,9 +57,8 @@ export default function Home() {
       {/* Navbar */}
       <nav className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-6 py-4 border-b border-white/5 bg-[#050505]/70 backdrop-blur-xl">
         <div className="flex items-center gap-2">
-          <button
-      type="button"
-      onClick={() => {}}
+          <Link
+      href="/"
       className="group flex items-center gap-0 rounded-2xl px-4 py-2 cursor-pointer"
       aria-label="LiveCollab Home"
     >
@@ -72,7 +75,7 @@ export default function Home() {
       <span className="text-2xl font-bold tracking-tight text-white -ml-1">
         LiveCollab
       </span>
-    </button>
+    </Link>
         </div>
         <div className="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
           <a href="#features" className="hover:text-white transition-colors">Features</a>
@@ -87,12 +90,16 @@ export default function Home() {
           >
             GitHub
           </a>
-          <button
-            onClick={createRoom}
-            className="px-4 py-2 rounded-lg bg-white text-black text-sm font-bold hover:bg-[#00cf5a] transition-all ease-out active:scale-90 duration-200 hover:scale-[1.05]"
-          >
-            Get Started
-          </button>
+          {isAuthenticated ? (
+            <UserDashboard />
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex items-center justify-center whitespace-nowrap px-4 py-2 rounded-lg bg-white text-black text-sm font-bold hover:bg-[#00cf5a] transition-all ease-out active:scale-90 duration-200 hover:scale-[1.05]"
+            >
+              Login / Sign In
+            </Link>
+          )}
         </div>
       </nav>
 
@@ -129,33 +136,18 @@ export default function Home() {
               instant cloud environments, and zero-config setup.
             </motion.p>
 
-            <motion.div variants={fadeInUp} className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-md mx-auto mb-20">
+            <motion.div variants={fadeInUp} className="flex items-center justify-center w-full max-w-md mx-auto mb-20">
               <button
-                onClick={createRoom}
-                className="group relative w-full sm:w-auto h-12 px-8 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition-colors flex items-center justify-center gap-2"
+                type="button"
+                onClick={handleStartNow}
+                className="group relative w-full sm:w-auto h-12 px-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span className="flex items-center gap-2">
                   <Zap className="w-4 h-4 fill-current" />
-                  Start Coding Free
+                  Start Now
+                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </button>
-
-              <div className="flex w-full sm:w-auto relative">
-                <input
-                  type="text"
-                  placeholder="Enter Room Code..."
-                  value={roomId}
-                  onChange={(e) => setRoomId(e.target.value)}
-                  className="w-full sm:w-64 h-12 pl-4 pr-12 rounded-xl bg-white/5 border border-white/10 text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:bg-white/10 transition-all font-medium text-sm"
-                />
-                <button
-                  onClick={joinRoom}
-                  disabled={!roomId.trim()}
-                  className="absolute right-1 top-1 h-10 w-10 rounded-lg bg-white/10 hover:bg-indigo-500 disabled:opacity-0 disabled:pointer-events-none text-white flex items-center justify-center transition-all"
-                >
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
             </motion.div>
 
             {/* HERO VISUALIZATION */}
@@ -199,11 +191,11 @@ export default function Home() {
                     </div>
                   </div>
 
-                  <div className="text-zinc-500">1 &nbsp; <span className="text-purple-400">import</span> React <span className="text-purple-400">from</span> 'react';</div>
+                  <div className="text-zinc-500">1 &nbsp; <span className="text-purple-400">import</span> React <span className="text-purple-400">from</span> &apos;react&apos;;</div>
                   <div className="text-zinc-500">2</div>
                   <div className="text-zinc-500">3 &nbsp; <span className="text-blue-400">function</span> <span className="text-yellow-200">App</span>() {'{'}</div>
                   <div className="text-zinc-500">4 &nbsp; &nbsp; <span className="text-purple-400">return</span> (</div>
-                  <div className="text-zinc-500">5 &nbsp; &nbsp; &nbsp; <span className="text-zinc-300">&lt;div className=" collaborative-magic "&gt;</span></div>
+                  <div className="text-zinc-500">5 &nbsp; &nbsp; &nbsp; <span className="text-zinc-300">&lt;div className=&quot; collaborative-magic &quot;&gt;</span></div>
                   <div className="text-zinc-500 flex items-center">
                     6 &nbsp; &nbsp; &nbsp; &nbsp; <span className="text-zinc-100">Synchronized State</span>
                     <div className="h-4 w-0.5 bg-orange-500 ml-0.5 animate-pulse"></div>
@@ -420,6 +412,11 @@ export default function Home() {
         </footer>
 
       </main>
+
+      <StartNowScreen
+        isOpen={isStartOpen && isAuthenticated}
+        onClose={() => setIsStartOpen(false)}
+      />
     </div>
   );
 }

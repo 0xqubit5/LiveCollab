@@ -16,12 +16,11 @@
 </figure>
 
 
-**An Engineer-First, Real-Time Collaborative Code Editor & Development Environment**
+**An Real-Time Collaborative Code Editor & Development Environment**
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Release](https://img.shields.io/badge/release-v0.1.0-blue.svg)]()
 [![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen.svg)]()
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![Status](https://img.shields.io/badge/Status-Active%20Development-orange.svg)]()
 
 <p align="center">
@@ -30,7 +29,6 @@
   <a href="#tech-stack">Tech Stack</a> •
   <a href="#architecture">Architecture</a> •
   <a href="#getting-started">Getting Started</a> •
-  <a href="#contributing">Contributing</a> •
   <a href="#license">License</a>
 </p>
 

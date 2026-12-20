@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, MessageSquare } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 
 interface ChatProps {
     roomId: string;

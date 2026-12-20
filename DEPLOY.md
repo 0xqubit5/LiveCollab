@@ -6,6 +6,9 @@ LiveCollab uses a **custom Node.js server** (`server.ts`) to handle real-time We
 
 If you try to deploy to Vercel, the website will load, but **active collaboration (cursors, chat, code sync) will fail.**
 
+## Prerequisites
+
+
 ## Recommended Option: Render (Free & Easy)
 Render allows you to run "Web Services" which stay online and support WebSockets.
 

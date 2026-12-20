@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import CodeEditor from '../../../components/CodeEditor';
 import { useSocket } from '../../../hooks/useSocket';
-import { Terminal, Play, Share2, Users, Loader2, Code2, Monitor, Box, Sparkles, Command, Sidebar as SidebarIcon, Moon, Sun, PenTool, SquareChevronRight } from 'lucide-react';
+import { Terminal, Play, Share2, Loader2, Code2, Command, Sidebar as SidebarIcon, PenTool } from 'lucide-react';
 import { executeCode } from '../../../lib/piston';
 import { cn } from '../../../lib/utils';
 import Sidebar from '../../../components/Sidebar';
@@ -13,10 +14,12 @@ import LanguageSelector from '../../../components/LanguageSelector';
 import ThemeSelector from '../../../components/ThemeSelector';
 import Chat from '../../../components/Chat';
 import Whiteboard from '../../../components/Whiteboard';
+import { useAuth } from '../../../components/AuthProvider';
 
 export default function RoomPage() {
     const { roomId } = useParams();
     const socket = useSocket();
+    const { user } = useAuth();
 
     // View Mode
     const [viewMode, setViewMode] = useState<'code' | 'whiteboard'>('code');
@@ -29,10 +32,9 @@ export default function RoomPage() {
     const [activeFile, setActiveFile] = useState("main.js");
 
     // Identity & Chat
-    const [userName, setUserName] = useState("");
-    const [isNameSet, setIsNameSet] = useState(false);
     const [sidebarTab, setSidebarTab] = useState<'files' | 'chat'>('files');
     const [users, setUsers] = useState<any[]>([]);
+    const userName = user?.name || users.find(u => u.id === socket?.id)?.name || "Guest";
 
     const [output, setOutput] = useState("");
     const [isRunning, setIsRunning] = useState(false);
@@ -42,10 +44,10 @@ export default function RoomPage() {
 
     // Initial file sync and socket listeners
     useEffect(() => {
-        if (!socket || !roomId || !isNameSet) return;
+        if (!socket || !roomId) return;
 
-        // Join with Name
-        socket.emit('join-room', { roomId, userName });
+        // Join directly using authenticated user name (server falls back to User <id> for guests)
+        socket.emit('join-room', { roomId, userName: user?.name || "" });
 
         socket.on('sync-files', (serverFiles: any) => {
             if (serverFiles && Object.keys(serverFiles).length > 0) {
@@ -77,10 +79,8 @@ export default function RoomPage() {
             setOpenFiles(prev => prev.filter(f => f !== fileName));
 
             if (activeFile === fileName) {
-                setActiveFile(prevActive => {
-                    const remaining = openFiles.filter(f => f !== fileName);
-                    return remaining.length > 0 ? remaining[remaining.length - 1] : "main.js";
-                });
+                const remaining = openFiles.filter(f => f !== fileName);
+                setActiveFile(remaining.length > 0 ? remaining[remaining.length - 1] : "main.js");
             }
         });
 
@@ -101,14 +101,7 @@ export default function RoomPage() {
             socket.off('file-deleted');
             socket.off('code-change');
         };
-    }, [socket, roomId, isNameSet]);
-
-    const handleNameSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (userName.trim()) {
-            setIsNameSet(true);
-        }
-    };
+    }, [socket, roomId, user?.name]);
 
     const handleCodeChange = (newCode: string | undefined) => {
         const val = newCode || "";
@@ -177,7 +170,7 @@ export default function RoomPage() {
         try {
             const { run: result } = await executeCode(activeLanguage, activeContent);
             setOutput(result.output || "No output returned.");
-        } catch (error) {
+        } catch {
             setOutput("Error executing code. Please try again.");
         } finally {
             setIsRunning(false);
@@ -197,54 +190,11 @@ export default function RoomPage() {
         }));
     };
 
-    if (!isNameSet) {
-        return (
-            <div className="h-screen w-full bg-zinc-950 flex items-center justify-center relative overflow-hidden">
-                <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03] mix-blend-overlay"></div>
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-indigo-600/20 rounded-full blur-[100px] animate-pulse"></div>
-
-                <motion.form
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    onSubmit={handleNameSubmit}
-                    className="relative z-10 bg-zinc-900 border border-white/10 p-8 rounded-2xl shadow-2xl w-full max-w-md"
-                >
-                    <div className="flex justify-center mb-6">
-                        <div className="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                            <Users className="w-6 h-6 text-white" />
-                        </div>
-                    </div>
-                    <h2 className="text-2xl font-bold text-center mb-2">Join Room</h2>
-                    <p className="text-zinc-400 text-center mb-8 text-sm">Enter your name to start collaborating</p>
-
-                    <div className="space-y-4">
-                        <input
-                            autoFocus
-                            type="text"
-                            placeholder="Your Name (e.g. Alex)"
-                            value={userName}
-                            onChange={(e) => setUserName(e.target.value)}
-                            className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
-                        />
-                        <button
-                            type="submit"
-                            disabled={!userName.trim()}
-                            className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl transition-all disabled:opacity-50 disabled:pointer-events-none shadow-lg shadow-indigo-500/20"
-                        >
-                            Join Now
-                        </button>
-                    </div>
-                </motion.form>
-            </div>
-        );
-    }
-
     return (
         <div className="flex flex-col h-screen bg-[#030304] text-zinc-100 font-sans overflow-hidden selection:bg-indigo-500/30">
             {/* Atmosphere */}
             <div className="fixed inset-0 pointer-events-none z-0">
                 <div className="absolute top-[-20%] left-[20%] w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-[120px]" />
-                <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03] mix-blend-overlay"></div>
             </div>
 
             {/* Navbar */}
@@ -253,7 +203,7 @@ export default function RoomPage() {
                     <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition-colors">
                         <SidebarIcon className="w-5 h-5" />
                     </button>
-                    <a href="/" className="flex items-center gap-0">
+                    <Link href="/" className="flex items-center gap-0">
                         <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
                             <img
                             src="/Livecollab.svg"
@@ -261,7 +211,7 @@ export default function RoomPage() {
                             className="relative z-8 h-6 w-6 object-contain"
                             />
                         </div>
-                    <span className="font-bold text-sm items-center justify-center text-white -ml-2">LiveCollab</span></a>
+                    <span className="font-bold text-sm items-center justify-center text-white -ml-2">LiveCollab</span></Link>
 
                     <div className="h-6 w-px bg-white/10 mx-2 hidden md:block" />
 
