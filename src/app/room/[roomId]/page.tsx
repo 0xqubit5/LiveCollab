@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import CodeEditor from '../../../components/CodeEditor';
 import { useSocket } from '../../../hooks/useSocket';
-import { Terminal, Play, Share2, Loader2, Code2, Command, Sidebar as SidebarIcon, PenTool } from 'lucide-react';
+import { Terminal, Play, Share2, Loader2, Code2, Command, Sidebar as SidebarIcon, PenTool, X } from 'lucide-react';
 import { executeCode } from '../../../lib/piston';
 import { cn } from '../../../lib/utils';
 import Sidebar from '../../../components/Sidebar';
@@ -14,12 +14,14 @@ import LanguageSelector from '../../../components/LanguageSelector';
 import ThemeSelector from '../../../components/ThemeSelector';
 import Chat from '../../../components/Chat';
 import Whiteboard from '../../../components/Whiteboard';
-import { useAuth } from '../../../components/AuthProvider';
+import { useSession } from '@/lib/auth-client';
 
 export default function RoomPage() {
     const { roomId } = useParams();
     const socket = useSocket();
-    const { user } = useAuth();
+    const { data: session, isPending: isSessionPending } = useSession();
+    const sessionUserName = session?.user?.name || "";
+    const sessionUserImage = session?.user?.image || null;
 
     // View Mode
     const [viewMode, setViewMode] = useState<'code' | 'whiteboard'>('code');
@@ -34,7 +36,7 @@ export default function RoomPage() {
     // Identity & Chat
     const [sidebarTab, setSidebarTab] = useState<'files' | 'chat'>('files');
     const [users, setUsers] = useState<any[]>([]);
-    const userName = user?.name || users.find(u => u.id === socket?.id)?.name || "Guest";
+    const userName = users.find(u => u.id === socket?.id)?.name || sessionUserName || "Guest";
 
     const [output, setOutput] = useState("");
     const [isRunning, setIsRunning] = useState(false);
@@ -44,10 +46,10 @@ export default function RoomPage() {
 
     // Initial file sync and socket listeners
     useEffect(() => {
-        if (!socket || !roomId) return;
+        if (!socket || !roomId || isSessionPending) return;
 
-        // Join directly using authenticated user name (server falls back to User <id> for guests)
-        socket.emit('join-room', { roomId, userName: user?.name || "" });
+        // Join room using authenticated Better Auth display name when signed in
+        socket.emit('join-room', { roomId, userName: sessionUserName });
 
         socket.on('sync-files', (serverFiles: any) => {
             if (serverFiles && Object.keys(serverFiles).length > 0) {
@@ -101,7 +103,7 @@ export default function RoomPage() {
             socket.off('file-deleted');
             socket.off('code-change');
         };
-    }, [socket, roomId, user?.name]);
+    }, [socket, roomId, isSessionPending, sessionUserName]);
 
     const handleCodeChange = (newCode: string | undefined) => {
         const val = newCode || "";
@@ -166,7 +168,7 @@ export default function RoomPage() {
     const runCode = async () => {
         if (!activeFile) return;
         setIsRunning(true);
-        setOutput(`running ${activeFile}...\n`);
+        setOutput(`running ${activeFile}…\n`);
         try {
             const { run: result } = await executeCode(activeLanguage, activeContent);
             setOutput(result.output || "No output returned.");
@@ -200,18 +202,25 @@ export default function RoomPage() {
             {/* Navbar */}
             <header className="flex-none h-14 px-4 flex items-center justify-between border-b border-white/[0.08] bg-black/40 backdrop-blur-xl sticky top-0 z-50">
                 <div className="flex items-center gap-4">
-                    <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition-colors">
-                        <SidebarIcon className="w-5 h-5" />
+                    <button
+                        type="button"
+                        onClick={() => setSidebarOpen(!sidebarOpen)}
+                        aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+                        className="p-2 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition-colors"
+                    >
+                        <SidebarIcon className="w-5 h-5" aria-hidden="true" />
                     </button>
                     <Link href="/" className="flex items-center gap-0">
                         <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
                             <img
                             src="/Livecollab.svg"
                             alt="LiveCollab logo"
-                            className="relative z-8 h-6 w-6 object-contain"
+                            width={24}
+                            height={24}
+                            className="relative z-10 h-6 w-6 object-contain"
                             />
                         </div>
-                    <span className="font-bold text-sm items-center justify-center text-white -ml-2">LiveCollab</span></Link>
+                    <span className="font-bold text-sm tracking-tight text-white -ml-2">LiveCollab</span></Link>
 
                     <div className="h-6 w-px bg-white/10 mx-2 hidden md:block" />
 
@@ -224,7 +233,7 @@ export default function RoomPage() {
                                 viewMode === 'code' ? "bg-indigo-600 text-white shadow" : "text-zinc-400 hover:text-zinc-200"
                             )}
                         >
-                            <Code2 className="w-3.5 h-3.5" />
+                            <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
                             Code
                         </button>
                         <button
@@ -234,7 +243,7 @@ export default function RoomPage() {
                                 viewMode === 'whiteboard' ? "bg-indigo-600 text-white shadow" : "text-zinc-400 hover:text-zinc-200"
                             )}
                         >
-                            <PenTool className="w-3.5 h-3.5" />
+                            <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
                             Board
                         </button>
                     </div>
@@ -247,21 +256,29 @@ export default function RoomPage() {
                     <div className="h-6 w-px bg-white/10 mx-2"></div>
 
                     <motion.button onClick={copyRoomId} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium border border-white/5 transition-all text-zinc-400 hover:text-white">
-                        <Share2 className="w-3.5 h-3.5" />
+                        <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
                         Share
                     </motion.button>
 
                     <motion.button onClick={runCode} disabled={isRunning} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="relative group overflow-hidden px-5 py-1.5 rounded-lg">
                         <div className="absolute inset-0 bg-gradient-to-r from-indigo-600 to-purple-600 group-hover:opacity-90 transition-opacity"></div>
                         <div className="relative flex items-center gap-2 text-white text-xs font-bold tracking-wide">
-                            {isRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                            {isRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />}
                             Run
                         </div>
                     </motion.button>
 
-                    <div className="w-8 h-8 rounded-full bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-xs font-bold text-indigo-400">
-                        {userName[0] ? userName[0].toUpperCase() : '?'}
-                    </div>
+                    {sessionUserImage ? (
+                        <img
+                            src={sessionUserImage}
+                            alt={userName}
+                            className="w-8 h-8 rounded-full border border-indigo-500/30 object-cover"
+                        />
+                    ) : (
+                        <div className="w-8 h-8 rounded-full bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-xs font-bold text-indigo-400">
+                            {userName[0] ? userName[0].toUpperCase() : '?'}
+                        </div>
+                    )}
                 </div>
             </header>
 
@@ -310,12 +327,14 @@ export default function RoomPage() {
                                                     {fileName.endsWith('js') ? 'JS' : fileName.endsWith('py') ? 'PY' : '#'}
                                                 </span>
                                                 <span className="truncate flex-1">{fileName}</span>
-                                                <span
+                                                <button
+                                                    type="button"
                                                     onClick={(e) => handleCloseFile(e, fileName)}
+                                                    aria-label={`Close ${fileName}`}
                                                     className="opacity-0 group-hover:opacity-100 hover:bg-white/10 rounded-sm p-0.5 transition-all text-zinc-400 hover:text-white"
                                                 >
-                                                    ×
-                                                </span>
+                                                    <X className="w-3 h-3" aria-hidden="true" />
+                                                </button>
                                             </div>
                                         ))}
                                     </div>
@@ -344,13 +363,13 @@ export default function RoomPage() {
                                 <div className="w-1/3 min-w-[300px] flex flex-col border-l border-white/5 bg-[#09090b]">
                                     <div className="flex-none h-9 flex items-center px-4 border-b border-white/5 bg-[#09090b] justify-between">
                                         <div className="flex items-center gap-2 text-zinc-400">
-                                            <Terminal className="w-3.5 h-3.5" />
+                                            <Terminal className="w-3.5 h-3.5" aria-hidden="true" />
                                             <span className="text-[10px] font-bold tracking-widest uppercase">Terminal</span>
                                         </div>
                                         {output && (
                                             <button
                                                 onClick={() => setOutput("")}
-                                                className="text-[10px] text-zinc-600 hover:text-zinc-400 uppercase tracking-wider"
+                                                className="text-[10px] text-zinc-600 hover:text-zinc-400 uppercase tracking-widest"
                                             >
                                                 Clear
                                             </button>
@@ -368,9 +387,9 @@ export default function RoomPage() {
                                         ) : (
                                             <div className="h-full flex flex-col items-center justify-center text-zinc-700 space-y-3">
                                                 <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center">
-                                                    <Command className="w-6 h-6 opacity-50" />
+                                                    <Command className="w-6 h-6 opacity-50" aria-hidden="true" />
                                                 </div>
-                                                <p className="text-sm">Ready to compile...</p>
+                                                <p className="text-sm">Ready to compile…</p>
                                             </div>
                                         )}
                                     </div>
@@ -390,10 +409,10 @@ export default function RoomPage() {
             <div className="flex-none h-6 bg-[#007acc] flex items-center justify-between px-3 text-[10px] text-white">
                 <div className="flex items-center gap-3">
                     <div className="flex items-center gap-1">
-                        <Share2 className="w-3 h-3" />
+                        <Share2 className="w-3 h-3" aria-hidden="true" />
                         <span>{activeFile || 'No file'}</span>
                     </div>
-                    <span>{users.length} users active</span>
+                    <span className="tabular-nums">{users.length} users active</span>
                 </div>
                 <div className="flex items-center gap-2">
                     <span>UTF-8</span>

@@ -11,16 +11,25 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@emotion/cache": "^11.14.0",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
     "@monaco-editor/react": "^4.7.0",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
+    "@mui/material-nextjs": "^9.6.0",
     "@types/file-saver": "^2.0.7",
     "axios": "^1.13.2",
+    "better-auth": "^1.7.31",
     "clsx": "^2.1.1",
     "file-saver": "^2.0.5",
     "framer-motion": "^12.23.26",
     "jszip": "^3.10.1",
+    "ls": "^0.2.1",
     "lucide-react": "^0.562.0",
     "nanoid": "^5.1.6",
-    "next": "16.1.1",
+    "next": "^16.5.3",
+    "pg": "^8.23.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "socket.io": "^4.8.3",
@@ -32,6 +41,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "cross-env": "^10.0.0",
@@ -51,5 +61,10 @@
   "bugs": {
     "url": "https://github.com/0xqubit5/LiveCollab/issues"
   },
-  "homepage": "https://github.com/0xqubit5/LiveCollab#readme"
+  "homepage": "https://github.com/0xqubit5/LiveCollab#readme",
+  "allowScripts": {
+    "esbuild@0.27.2": true,
+    "sharp@0.34.5": true,
+    "unrs-resolver@1.11.1": true
+  }
 }

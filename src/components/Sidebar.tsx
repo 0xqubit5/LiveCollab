@@ -24,24 +24,28 @@ const getFileIcon = (fileName: string) => {
     switch (ext) {
         case 'js':
         case 'jsx':
-            return <span className="text-yellow-400 font-bold text-[10px] w-3.5 text-center">JS</span>;
+            return <span className="text-yellow-400 font-bold text-[10px] w-5 shrink-0 text-center">JS</span>;
         case 'ts':
         case 'tsx':
-            return <span className="text-blue-400 font-bold text-[10px] w-3.5 text-center">TS</span>;
+            return <span className="text-blue-400 font-bold text-[10px] w-5 shrink-0 text-center">TS</span>;
         case 'py':
-            return <span className="text-blue-300 font-bold text-[10px] w-3.5 text-center">PY</span>;
+            return <span className="text-blue-300 font-bold text-[10px] w-5 shrink-0 text-center">PY</span>;
         case 'java':
-            return <span className="text-red-500 font-bold text-[10px] w-3.5 text-center">J</span>;
+            return <span className="text-red-500 font-bold text-[10px] w-5 shrink-0 text-center">J</span>;
         case 'cpp':
-            return <span className="text-green-500 font-bold text-[10px] w-3.5 text-center">C++</span>;
+            return <span className="text-green-500 font-bold text-[10px] w-5 shrink-0 text-center">C++</span>;
         case 'c':
-            return <span className="text-purple-400 font-bold text-[10px] w-3.5 text-center">C</span>;
+            return <span className="text-purple-400 font-bold text-[10px] w-5 shrink-0 text-center">C</span>;
         case 'html':
-            return <span className="text-orange-400 font-bold text-[10px] w-3.5 text-center">&lt;&gt;</span>;
+            return <span className="text-orange-400 font-bold text-[10px] w-5 shrink-0 text-center">&lt;&gt;</span>;
         case 'css':
-            return <span className="text-blue-300 font-bold text-[10px] w-3.5 text-center">#</span>;
+            return <span className="text-blue-300 font-bold text-[10px] w-5 shrink-0 text-center">#</span>;
         default:
-            return <FileCode className="w-3.5 h-3.5 text-zinc-500" />;
+            return (
+                <span className="w-5 shrink-0 flex items-center justify-center">
+                    <FileCode className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+                </span>
+            );
     }
 };
 
@@ -70,7 +74,7 @@ const FileTreeItem = ({ name, node, path, activeFile, onFileSelect, onDeleteFile
                 onClick={() => onFileSelect(path)}
                 style={{ paddingLeft: `${level * 12 + 8}px` }}
                 className={cn(
-                    "group flex items-center gap-2 py-1.5 pr-2 rounded-r cursor-pointer transition-colors border-l-2",
+                    "group flex items-center gap-2 py-1.5 pr-2 rounded-r-md cursor-pointer transition-colors border-l-2",
                     activeFile === path
                         ? "bg-indigo-500/10 border-indigo-500 text-indigo-400"
                         : "border-transparent text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
@@ -80,10 +84,12 @@ const FileTreeItem = ({ name, node, path, activeFile, onFileSelect, onDeleteFile
                 <span className="text-xs truncate flex-1">{name}</span>
                 {path !== 'main.js' && (
                     <button
+                        type="button"
                         onClick={(e) => { e.stopPropagation(); onDeleteFile(path); }}
-                        className="opacity-0 group-hover:opacity-100 p-0.5 hover:bg-red-500/20 hover:text-red-400 rounded transition-all"
+                        aria-label={`Delete ${name}`}
+                        className="opacity-0 group-hover:opacity-100 p-0.5 hover:bg-red-500/20 hover:text-red-400 rounded-sm transition-all"
                     >
-                        <Trash2 className="w-3 h-3" />
+                        <Trash2 className="w-3 h-3" aria-hidden="true" />
                     </button>
                 )}
             </div>
@@ -107,8 +113,8 @@ const FileTreeItem = ({ name, node, path, activeFile, onFileSelect, onDeleteFile
                         : "text-zinc-500 hover:text-zinc-300 hover:bg-white/5"
                 )}
             >
-                {isOpen ? <ChevronDown className="w-3 h-3 flex-none" /> : <ChevronRight className="w-3 h-3 flex-none" />}
-                {isOpen ? <FolderOpen className="w-3.5 h-3.5 flex-none text-indigo-500/70" /> : <Folder className="w-3.5 h-3.5 flex-none" />}
+                {isOpen ? <ChevronDown className="w-3 h-3 flex-none" aria-hidden="true" /> : <ChevronRight className="w-3 h-3 flex-none" aria-hidden="true" />}
+                {isOpen ? <FolderOpen className="w-3.5 h-3.5 flex-none text-indigo-500/70" aria-hidden="true" /> : <Folder className="w-3.5 h-3.5 flex-none" aria-hidden="true" />}
                 <span className="text-xs font-bold truncate">{name}</span>
             </div>
             <AnimatePresence initial={false}>
@@ -210,7 +216,7 @@ export default function Sidebar({
                         activeTab === 'files' ? "border-indigo-500 text-indigo-400 bg-indigo-500/5" : "border-transparent text-zinc-500 hover:text-zinc-300 hover:bg-white/5"
                     )}
                 >
-                    <Files className="w-3.5 h-3.5" />
+                    <Files className="w-3.5 h-3.5" aria-hidden="true" />
                     Explorer
                 </button>
                 <button
@@ -220,7 +226,7 @@ export default function Sidebar({
                         activeTab === 'chat' ? "border-indigo-500 text-indigo-400 bg-indigo-500/5" : "border-transparent text-zinc-500 hover:text-zinc-300 hover:bg-white/5"
                     )}
                 >
-                    <MessageSquare className="w-3.5 h-3.5" />
+                    <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
                     Chat
                 </button>
             </div>
@@ -232,7 +238,7 @@ export default function Sidebar({
                             <div className="space-y-1">
                                 <div
                                     className={cn(
-                                        "px-2 pb-2 flex items-center justify-between group cursor-pointer rounded",
+                                        "px-2 pb-2 flex items-center justify-between group cursor-pointer rounded-md",
                                         activeFolder === "" ? "bg-white/5" : ""
                                     )}
                                     onClick={() => setActiveFolder("")}
@@ -240,25 +246,31 @@ export default function Sidebar({
                                     <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Workspace</span>
                                     <div className="flex items-center gap-1 opacity-100 transition-all">
                                         <button
+                                            type="button"
                                             onClick={(e) => { e.stopPropagation(); handleDownload(); }}
-                                            className="p-1 rounded hover:bg-white/10 text-zinc-500 hover:text-indigo-400"
+                                            className="p-1 rounded-md hover:bg-white/10 text-zinc-500 hover:text-indigo-400"
                                             title="Download Project"
+                                            aria-label="Download Project"
                                         >
-                                            <Download className="w-3.5 h-3.5" />
+                                            <Download className="w-3.5 h-3.5" aria-hidden="true" />
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={(e) => { e.stopPropagation(); setIsCreatingFile(true); setIsCreatingFolder(false); }}
-                                            className="p-1 rounded hover:bg-white/10 text-zinc-500 hover:text-white"
+                                            className="p-1 rounded-md hover:bg-white/10 text-zinc-500 hover:text-white"
                                             title="New File"
+                                            aria-label="New File"
                                         >
-                                            <FilePlus className="w-3.5 h-3.5" />
+                                            <FilePlus className="w-3.5 h-3.5" aria-hidden="true" />
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={(e) => { e.stopPropagation(); setIsCreatingFolder(true); setIsCreatingFile(false); }}
-                                            className="p-1 rounded hover:bg-white/10 text-zinc-500 hover:text-white"
+                                            className="p-1 rounded-md hover:bg-white/10 text-zinc-500 hover:text-white"
                                             title="New Folder"
+                                            aria-label="New Folder"
                                         >
-                                            <FolderPlus className="w-3.5 h-3.5" />
+                                            <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
                                         </button>
                                     </div>
                                 </div>
@@ -273,8 +285,8 @@ export default function Sidebar({
                                             onSubmit={(e) => handleCreateSubmit(e, isCreatingFile ? 'file' : 'folder')}
                                             className="px-2 mb-2"
                                         >
-                                            <div className="flex items-center gap-2 bg-[#1e1e1e] border border-indigo-500/50 rounded px-2 py-1">
-                                                {isCreatingFolder ? <Folder className="w-3 h-3 text-zinc-400" /> : <FileCode className="w-3 h-3 text-zinc-400" />}
+                                            <div className="flex items-center gap-2 bg-[#1e1e1e] border border-indigo-500/50 rounded-md px-2 py-1">
+                                                {isCreatingFolder ? <Folder className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" /> : <FileCode className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />}
                                                 <input
                                                     autoFocus
                                                     type="text"
@@ -323,15 +335,15 @@ export default function Sidebar({
                         {/* Active Users */}
                         <div className="p-2 border-t border-white/5 bg-[#09090b]/30">
                             <div className="px-2 pb-2 flex items-center gap-2">
-                                <Users className="w-3.5 h-3.5 text-zinc-500" />
-                                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                                <Users className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+                                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest tabular-nums">
                                     Participants ({users.length || activeCount})
                                 </span>
                             </div>
                             <div className="px-2 space-y-1">
                                 {users.length > 0 ? (
                                     users.map((user: any, idx: number) => (
-                                        <div key={user.id || idx} className="flex items-center gap-2 px-2 py-1.5 rounded bg-white/5 border border-white/5 overflow-hidden">
+                                        <div key={user.id || idx} className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-white/5 border border-white/5 overflow-hidden">
                                             <div
                                                 className="w-2 h-2 rounded-full flex-none"
                                                 style={{ backgroundColor: user.color || '#10b981' }}
@@ -340,14 +352,14 @@ export default function Sidebar({
                                                 <span className="text-xs text-zinc-300 font-medium truncate">
                                                     {user.name || 'Anonymous'}
                                                 </span>
-                                                <span className="text-[9px] text-zinc-600 font-mono truncate">
+                                                <span className="text-[10px] text-zinc-600 font-mono tabular-nums truncate">
                                                     ID: {user.id ? user.id.slice(0, 4) : '????'}
                                                 </span>
                                             </div>
                                         </div>
                                     ))
                                 ) : (
-                                    <div className="text-xs text-zinc-600 px-2 italic">Syncing users...</div>
+                                    <div className="text-xs text-zinc-600 px-2 italic">Syncing users…</div>
                                 )}
                             </div>
                         </div>

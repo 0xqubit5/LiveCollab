@@ -31,6 +31,16 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     const handleEditorDidMount: OnMount = (editor, monaco) => {
         if (onMount) onMount(editor, monaco);
 
+        const resolvedMonoFont = getComputedStyle(document.documentElement)
+            .getPropertyValue('--font-geist-mono')
+            .trim();
+        if (resolvedMonoFont) {
+            editor.updateOptions({
+                fontFamily: `${resolvedMonoFont}, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`,
+            });
+            document.fonts?.ready.then(() => monaco.editor.remeasureFonts());
+        }
+
         // Cursor & Selection Sync Logic
         if (socket && roomId) {
 
@@ -124,9 +134,11 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                             left: 0;
                             background: ${color};
                             color: white;
+                            font-family: var(--font-sans);
                             font-size: 10px;
+                            line-height: 1.2;
                             padding: 2px 4px;
-                            border-radius: 4px;
+                            border-radius: var(--radius-sm);
                             pointer-events: none;
                             white-space: nowrap;
                             z-index: 100;
@@ -161,8 +173,8 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                 onMount={handleEditorDidMount}
                 loading={
                     <div className="flex items-center justify-center h-full text-zinc-400">
-                        <Loader2 className="w-6 h-6 animate-spin mr-2" />
-                        <span>Loading Editor...</span>
+                        <Loader2 className="w-6 h-6 animate-spin mr-2" aria-hidden="true" />
+                        <span>Loading Editor…</span>
                     </div>
                 }
                 options={{
@@ -172,7 +184,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                     scrollBeyondLastLine: false,
                     automaticLayout: true,
                     padding: { top: 16, bottom: 16 },
-                    fontFamily: 'JetBrains Mono, monospace',
+                    fontFamily: 'var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
                     cursorBlinking: 'smooth',
                     cursorSmoothCaretAnimation: 'on',
                 }}

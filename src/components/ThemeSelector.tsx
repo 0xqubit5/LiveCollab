@@ -11,9 +11,9 @@ interface ThemeSelectorProps {
 }
 
 const themes = [
-    { id: 'vs-dark', name: 'Dark', icon: <Moon className="w-3.5 h-3.5" />, color: 'text-green-400', bg: 'bg-black border-indigo-400/20' },
-    { id: 'vs-light', name: 'VS Light', icon: <Sun className="w-3.5 h-3.5" />, color: 'text-black', bg: 'bg-white border-red-400/20' },
-    { id: 'hc-black', name: 'High Contrast', icon: <MonitorSmartphone className="w-3.5 h-3.5" />, color: 'text-yellow-400', bg: 'bg-zinc-400/10 border-zinc-400/20' },
+    { id: 'vs-dark', name: 'Dark', icon: <Moon className="w-3.5 h-3.5" aria-hidden="true" />, color: 'text-green-400', bg: 'bg-black border-indigo-400/20' },
+    { id: 'vs-light', name: 'VS Light', icon: <Sun className="w-3.5 h-3.5" aria-hidden="true" />, color: 'text-black', bg: 'bg-white border-red-400/20' },
+    { id: 'hc-black', name: 'High Contrast', icon: <MonitorSmartphone className="w-3.5 h-3.5" aria-hidden="true" />, color: 'text-yellow-400', bg: 'bg-zinc-400/10 border-zinc-400/20' },
 ];
 
 export default function ThemeSelector({ theme, setTheme }: ThemeSelectorProps) {
@@ -28,13 +28,13 @@ export default function ThemeSelector({ theme, setTheme }: ThemeSelectorProps) {
                 onClick={() => setIsOpen(!isOpen)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 transition-colors group"
             >
-                <div className={cn("w-6 h-6 rounded flex items-center justify-center text-[10px] font-bold border", currentTheme.bg, currentTheme.color)}>
+                <div className={cn("w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold border", currentTheme.bg, currentTheme.color)}>
                     {currentTheme.icon}
                 </div>
                 <span className="text-xs font-medium text-zinc-300 group-hover:text-white transition-colors">
                     {currentTheme.name}
                 </span>
-                <ChevronDown className={cn("w-3.5 h-3.5 text-zinc-500 transition-transform duration-200", isOpen && "rotate-180")} />
+                <ChevronDown className={cn("w-3.5 h-3.5 text-zinc-500 transition-transform duration-200", isOpen && "rotate-180")} aria-hidden="true" />
             </motion.button>
 
             <AnimatePresence>
@@ -52,7 +52,7 @@ export default function ThemeSelector({ theme, setTheme }: ThemeSelectorProps) {
                         >
                             <div className="p-1">
                                 <div className="px-2 py-1.5 text-[10px] font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-2">
-                                    <Palette className="w-3 h-3" />
+                                    <Palette className="w-3 h-3" aria-hidden="true" />
                                     Select Theme
                                 </div>
                                 {themes.map((t) => (
@@ -69,11 +69,11 @@ export default function ThemeSelector({ theme, setTheme }: ThemeSelectorProps) {
                                                 : "text-zinc-400 hover:text-white hover:bg-white/5"
                                         )}
                                     >
-                                        <div className={cn("w-6 h-6 rounded flex items-center justify-center text-[10px] font-bold border", t.bg, t.color)}>
+                                        <div className={cn("w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold border", t.bg, t.color)}>
                                             {t.icon}
                                         </div>
                                         <span className="flex-1 text-left">{t.name}</span>
-                                        {theme === t.id && <Check className="w-3.5 h-3.5 text-white" />}
+                                        {theme === t.id && <Check className="w-3.5 h-3.5 text-white" aria-hidden="true" />}
                                     </button>
                                 ))}
                             </div>

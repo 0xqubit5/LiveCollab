@@ -29,13 +29,13 @@ export default function LanguageSelector({ language, setLanguage }: LanguageSele
                 onClick={() => setIsOpen(!isOpen)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 transition-colors group"
             >
-                <div className={cn("w-6 h-6 rounded flex items-center justify-center text-[10px] font-bold border", currentLang.bg, currentLang.color)}>
+                <div className={cn("w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold border", currentLang.bg, currentLang.color)}>
                     {currentLang.icon}
                 </div>
                 <span className="text-xs font-medium text-zinc-300 group-hover:text-white transition-colors">
                     {currentLang.name}
                 </span>
-                <ChevronDown className={cn("w-3.5 h-3.5 text-zinc-500 transition-transform duration-200", isOpen && "rotate-180")} />
+                <ChevronDown className={cn("w-3.5 h-3.5 text-zinc-500 transition-transform duration-200", isOpen && "rotate-180")} aria-hidden="true" />
             </motion.button>
 
             <AnimatePresence>
@@ -53,7 +53,7 @@ export default function LanguageSelector({ language, setLanguage }: LanguageSele
                         >
                             <div className="p-1">
                                 <div className="px-2 py-1.5 text-[10px] font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-2">
-                                    <Sparkles className="w-3 h-3" />
+                                    <Sparkles className="w-3 h-3" aria-hidden="true" />
                                     Select Language
                                 </div>
                                 {languages.map((lang) => (
@@ -70,11 +70,11 @@ export default function LanguageSelector({ language, setLanguage }: LanguageSele
                                                 : "text-zinc-400 hover:text-white hover:bg-white/5"
                                         )}
                                     >
-                                        <div className={cn("w-6 h-6 rounded flex items-center justify-center text-[10px] font-bold border", lang.bg, lang.color)}>
+                                        <div className={cn("w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold border", lang.bg, lang.color)}>
                                             {lang.icon}
                                         </div>
                                         <span className="flex-1 text-left">{lang.name}</span>
-                                        {language === lang.id && <Check className="w-3.5 h-3.5 text-white" />}
+                                        {language === lang.id && <Check className="w-3.5 h-3.5 text-white" aria-hidden="true" />}
                                     </button>
                                 ))}
                             </div>

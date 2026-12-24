@@ -230,32 +230,38 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
                     {/* Tool Switcher */}
                     <div className="flex items-center gap-1 p-1 bg-black/20 rounded-2xl mb-2">
                         <button
+                            type="button"
                             onClick={() => setTool('pen')}
+                            aria-label="Pen tool"
                             className={cn(
                                 "p-3 rounded-xl transition-all duration-200 relative group",
                                 tool === 'pen' ? "bg-indigo-600 text-white shadow-lg shadow-indigo-500/30" : "text-zinc-500 hover:text-white"
                             )}
                         >
-                            <PenTool className="w-5 h-5" />
+                            <PenTool className="w-5 h-5" aria-hidden="true" />
                             {tool === 'pen' && <motion.div layoutId="active-tool" className="absolute inset-0 border-2 border-white/20 rounded-xl" />}
                         </button>
                         <button
+                            type="button"
                             onClick={() => setTool('highlighter')}
+                            aria-label="Highlighter tool"
                             className={cn(
                                 "p-3 rounded-xl transition-all duration-200 relative group",
                                 tool === 'highlighter' ? "bg-pink-600 text-white shadow-lg shadow-pink-500/30" : "text-zinc-500 hover:text-white"
                             )}
                         >
-                            <Highlighter className="w-5 h-5" />
+                            <Highlighter className="w-5 h-5" aria-hidden="true" />
                         </button>
                         <button
+                            type="button"
                             onClick={() => setTool('eraser')}
+                            aria-label="Eraser tool"
                             className={cn(
                                 "p-3 rounded-xl transition-all duration-200 relative group",
                                 tool === 'eraser' ? "bg-zinc-700 text-zinc-100 shadow-lg" : "text-zinc-500 hover:text-white"
                             )}
                         >
-                            <Eraser className="w-5 h-5" />
+                            <Eraser className="w-5 h-5" aria-hidden="true" />
                         </button>
                     </div>
 
@@ -282,14 +288,14 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
                     {tool === 'pen' && (
                         <div className="w-full px-4 py-2 flex items-center justify-between border-t border-white/5 pt-3 mt-1">
                             <div className="flex items-center gap-3 w-full">
-                                <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">Size</span>
+                                <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">Size</span>
                                 <input
                                     type="range"
                                     min="1"
                                     max="20"
                                     value={lineWidth}
                                     onChange={(e) => setLineWidth(Number(e.target.value))}
-                                    className="w-full h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                                    className="w-full h-1 bg-zinc-700 rounded-full appearance-none cursor-pointer accent-indigo-500"
                                 />
                             </div>
                         </div>
@@ -305,7 +311,7 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
                         whileTap={{ scale: 0.95 }}
                         className="flex items-center gap-2 px-4 py-2 rounded-full bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 text-xs font-bold transition-colors backdrop-blur-md"
                     >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         Clear
                     </motion.button>
 
@@ -315,7 +321,7 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
                         whileTap={{ scale: 0.95 }}
                         className="flex items-center gap-2 px-4 py-2 rounded-full bg-black/40 hover:bg-black/60 text-zinc-300 border border-white/10 text-xs font-bold transition-colors backdrop-blur-md"
                     >
-                        <Download className="w-3.5 h-3.5" />
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
                         Save Image
                     </motion.button>
                 </div>
