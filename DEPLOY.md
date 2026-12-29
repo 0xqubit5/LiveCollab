@@ -44,11 +44,20 @@ Once done, you will get a URL like .
 ---
 
 ## Alternative: Railway (Faster, but may cost $)
+**Live URL:** `https://livecollab-production.up.railway.app`
+
 1.  Go to [railway.app](https://railway.app/).
 2.  Click **New Project** -> **Deploy from GitHub repo**.
 3.  Select `LiveCollab`.
 4.  Railway will automatically detect `npm start` and deploy it.
-5.  Go to **Settings** -> **Generate Domain** to get your public URL.
+5.  Add the required environment variables under **Variables**:
+    -   `NODE_ENV`: `production`
+    -   `BETTER_AUTH_URL`: `https://livecollab-production.up.railway.app`
+    -   `BETTER_AUTH_SECRET`: your 32+ character random secret
+    -   `DATABASE_URL`: your PostgreSQL connection string
+    -   `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` (optional — callback URL: `https://livecollab-production.up.railway.app/api/auth/callback/github`)
+    -   `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (optional — callback URL: `https://livecollab-production.up.railway.app/api/auth/callback/google`)
+6.  Go to **Settings** -> **Networking** to manage the public domain (`https://livecollab-production.up.railway.app`).
 
 ## Summary
 -   **Frontend**: Next.js (Served by `server.ts`)

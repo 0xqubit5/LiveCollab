@@ -18,9 +18,19 @@ export default async function AuthPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const requestHeaders = await headers();
+  let session = null;
+  let initialError: string | null = null;
+
+  try {
+    session = await auth.api.getSession({
+      headers: requestHeaders,
+    });
+  } catch (err) {
+    console.error("[AuthPage] Failed to load session:", err);
+    initialError =
+      "Authentication service is temporarily unavailable. Check your database connection and try again.";
+  }
 
   if (session) {
     redirect("/");
@@ -33,6 +43,7 @@ export default async function AuthPage({
     <AuthCard
       socialProviders={configuredSocialProviders}
       callbackURL={callbackURL}
+      initialError={initialError}
     />
   );
 }

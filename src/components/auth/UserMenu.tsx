@@ -2,13 +2,14 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, LogOut, Shield } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth-client";
 
 export default function UserMenu() {
+  const pathname = usePathname();
   const router = useRouter();
-  const { data: session, isPending } = useSession();
+  const { data: session, isPending, error } = useSession();
   const [open, setOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -33,22 +34,28 @@ export default function UserMenu() {
     };
   }, [open]);
 
-  if (isPending) {
+  if (isPending && !error) {
     return (
       <div
-        className="h-9 w-28 animate-pulse rounded-lg bg-white/10 light:bg-[#5c3d2e]/15"
+        className="h-9 w-[82px] animate-pulse rounded-lg bg-white/10 light:bg-[#5c3d2e]/15"
         aria-hidden="true"
       />
     );
   }
 
   if (!session?.user) {
+    const authHref =
+      pathname && pathname !== "/" && pathname !== "/auth"
+        ? `/auth?callbackURL=${encodeURIComponent(pathname)}`
+        : "/auth";
+
     return (
       <Link
-        href="/auth"
-        className="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-white px-4 py-2 text-sm font-bold text-black light:bg-[#6f4528] light:text-[#fbf6ec] light:hover:bg-[#56331c] transition-all duration-200 ease-out hover:scale-[1.05] hover:bg-[#00cf5a] active:scale-90"
+        href={authHref}
+        prefetch={false}
+        className="inline-flex h-9 min-w-[82px] items-center justify-center whitespace-nowrap rounded-lg bg-white px-4 text-sm font-bold text-black transition-[background-color,transform] duration-150 ease-out hover:bg-zinc-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050505] light:bg-[#6f4528] light:text-[#fbf6ec] light:hover:bg-[#56331c] light:focus-visible:ring-[#6f4528]/60 light:focus-visible:ring-offset-[#f6efe2] motion-reduce:transition-none motion-reduce:active:scale-100"
       >
-        Login / Sign In
+        Sign In
       </Link>
     );
   }

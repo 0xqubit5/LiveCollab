@@ -10,6 +10,11 @@ const extraTrustedOrigins = (process.env.TRUSTED_ORIGINS || "")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+const devLocalOrigins =
+  process.env.NODE_ENV !== "production"
+    ? ["http://localhost:*", "http://127.0.0.1:*"]
+    : [];
+
 const isGoogleConfigured = Boolean(
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
 );
@@ -27,7 +32,7 @@ export const auth = betterAuth({
   database: getDbPool(),
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL,
-  trustedOrigins: [baseURL, ...extraTrustedOrigins],
+  trustedOrigins: [baseURL, ...devLocalOrigins, ...extraTrustedOrigins],
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,

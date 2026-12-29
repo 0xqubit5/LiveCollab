@@ -1,180 +1,193 @@
 <div align="center">
-<figure aria-label="ASCII art logo for LiveCollab ">
-<pre>
+  <img src="public/Livecollab.svg" alt="LiveCollab logo" width="56" height="56" />
+  <h1>LiveCollab</h1>
+  <p>A real-time collaborative code editor, whiteboard, and workspace powered by Next.js, Socket.IO, and Better Auth.</p>
 
-╔════════════════════════════════════════════════════════════════════════════════╗
-║                                                                                ║
-║  ██╗     ██╗██╗   ██╗███████╗ ██████╗ ██████╗ ██╗     ██╗      █████╗ ██████╗  ║
-║  ██║     ██║██║   ██║██╔════╝██╔════╝██╔═══██╗██║     ██║     ██╔══██╗██╔══██╗ ║
-║  ██║     ██║██║   ██║█████╗  ██║     ██║   ██║██║     ██║     ███████║██████╔╝ ║
-║  ██║     ██║╚██╗ ██╔╝██╔══╝  ██║     ██║   ██║██║     ██║     ██╔══██║██╔══██╗ ║
-║  ███████╗██║ ╚████╔╝ ███████╗╚██████╗╚██████╔╝███████╗███████╗██║  ██║██████╔╝ ║
-║  ╚══════╝╚═╝  ╚═══╝  ╚══════╝ ╚═════╝ ╚═════╝ ╚══════╝╚══════╝╚═╝  ╚═╝╚═════╝  ║
-║                                                                                ║
-╚════════════════════════════════════════════════════════════════════════════════╝
-</pre>
-</figure>
+  <p>
+    <img src="https://img.shields.io/badge/version-0.6.4-4f46e5" alt="Version 0.6.4" />
+    <img src="https://img.shields.io/badge/Next.js-16-000000?logo=next.js&logoColor=white" alt="Next.js 16" />
+    <img src="https://img.shields.io/badge/Socket.IO-4.8-010101?logo=socket.io&logoColor=white" alt="Socket.IO 4.8" />
+    <img src="https://img.shields.io/badge/Better%20Auth-1.7-18181b" alt="Better Auth 1.7" />
+    <img src="https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white" alt="Vitest 5" />
+  </p>
 
-
-**An Real-Time Collaborative Code Editor & Development Environment**
-
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Release](https://img.shields.io/badge/release-v0.1.0-blue.svg)]()
-[![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen.svg)]()
-[![Status](https://img.shields.io/badge/Status-Active%20Development-orange.svg)]()
-
-<p align="center">
-  <a href="#overview">Overview</a> •
-  <a href="#key-features">Key Features</a> •
-  <a href="#tech-stack">Tech Stack</a> •
-  <a href="#architecture">Architecture</a> •
-  <a href="#getting-started">Getting Started</a> •
-  <a href="#license">License</a>
-</p>
-
+  <p>
+    <a href="https://livecollab-production.up.railway.app">Live Demo</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#tech-stack">Tech Stack</a> ·
+    <a href="#architecture">Architecture</a> ·
+    <a href="#getting-started">Getting Started</a> ·
+    <a href="#scripts">Scripts</a> ·
+    <a href="#deployment">Deployment</a> ·
+    <a href="#screenshots">Screenshots</a>
+  </p>
 </div>
 
 ---
 
-## 📌 Table of Contents
-- [System Architecture](#-system-architecture)
-- [End-to-End User & Data Flow](#-end-to-end-user--data-flow)
-- [Core Engineering Features](#-core-engineering-features)
-- [Deep Dive: Project Structure](#-deep-dive-project-structure)
-- [Local Setup & Deployment](#local-setup-deployment)
-- [Visual Gallery](#-visual-gallery)
+## Overview
+
+LiveCollab lets developers spin up shareable rooms to edit code together in real time, sketch ideas on a shared whiteboard, chat, and run snippets directly in the browser. It pairs a custom Node.js HTTP server (`server.ts`) for stateful WebSockets with PostgreSQL-backed authentication and a role-based admin dashboard.
 
 ---
 
-## 🏗️ System Architecture
+## Features
 
-LiveCollab is built on a **Custom Next.js Server** architecture to natively support WebSockets alongside Next.js App Router for server-rendered UI. 
+- **Real-time collaboration** — Instant room creation and joining (`/room/[roomId]`) with synchronized code edits, live cursors, text selections, active user presence, and file create/delete events over Socket.IO.
+- **Monaco Editor & execution** — VS Code-powered editing with syntax highlighting and remote code execution for **JavaScript**, **Python**, **Java**, and **C++** via the Piston API.
+- **Shared whiteboard & room chat** — Collaborative HTML5 Canvas drawing (`draw-line`, `clear-board`) alongside real-time room messaging.
+- **File & folder workspace** — Multi-file explorer tree synced across room participants.
+- **Authentication & admin access** — Email/password sign-up and sign-in, password reset flow, optional **Google** and **GitHub** OAuth, and a protected admin dashboard (`/admin`) powered by Better Auth and PostgreSQL.
+- **Theming** — App-wide Night/Day theme toggle plus editor themes (Dark, VS Light, High Contrast).
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Framer Motion, MUI |
+| Editor & UI | `@monaco-editor/react`, Lucide Icons, JSZip / FileSaver |
+| Real-time Server | Custom Node.js HTTP server (`server.ts`), Socket.IO 4.8 |
+| Authentication | Better Auth 1.7 (email/password, OAuth, admin & bearer plugins) |
+| Database | PostgreSQL (`pg`) |
+| Code Execution | Piston API (`axios`) |
+| Testing | Vitest 5, React Testing Library, `jsdom` |
+
+---
+
+## Architecture
 
 ```mermaid
-graph TD
-    Client[Client Browser]
-    
-    subgraph Frontend [Next.js App Router]
-        Monaco[Monaco Editor]
-        Whiteboard[Canvas API]
-        ChatUI[Chat Interface]
-        Sidebar[File Explorer]
+graph LR
+    Client[Browser Client]
+    subgraph Server["Custom Node Server (server.ts)"]
+        Next[Next.js App Router & API Routes]
+        IO[Socket.IO Server]
+        Rooms[(In-Memory Room Map)]
     end
+    PG[(PostgreSQL)]
+    Piston[Piston API]
 
-    subgraph Backend [Custom Node Server]
-        NextHandle[Next.js Request Handler]
-        SocketIO[Socket.IO Server]
-        RoomStore[(In-Memory Room State)]
-    end
-
-    subgraph External [External Services]
-        Piston[Piston Code Execution Engine]
-    end
-
-    Client -->|HTTP/Next.js| NextHandle
-    Client <-->|WebSocket| SocketIO
-    
-    Monaco <-->|Cursor/Code Sync| SocketIO
-    Whiteboard <-->|Draw Line Sync| SocketIO
-    ChatUI <-->|Message Event| SocketIO
-    
-    SocketIO <--> RoomStore
-    Monaco -->|Compile Request| Piston
+    Client -->|HTTP / Auth| Next
+    Client <-->|WebSocket| IO
+    IO <--> Rooms
+    Next <--> PG
+    Client -->|Run Code| Piston
 ```
 
-### Architectural Decisions
-
-1. **Custom HTTP Server (`server.ts`)**: Instead of relying on standard serverless API routes (which cannot maintain stateful WebSocket connections), LiveCollab employs a custom HTTP server wrapping both `next/server` and `socket.io`.
-2. **In-Memory State Management**: For optimal real-time performance without database bottlenecks, session states (files, user lists, active cursors) are managed via an in-memory `Map` data structure on the Node server.
-
----
-
-## 🔄 End-to-End User & Data Flow
-
-### 1. Room Creation & Hydration
-- User navigates to the landing page and clicks **Create Room**.
-- The client generates a unique `roomId` (via `nanoid`) and redirects to `/room/[roomId]`.
-- Upon mounting, `useSocket` establishes a persistent TCP connection to the Socket.IO server.
-- The server initializes an isolated namespace for the `roomId` inside the `rooms` Map.
-- **Hydration:** The server emits `sync-files` and `active-users` to the new client, seeding the initial Monaco editor state and file tree.
-
-### 2. Bi-Directional Event Broadcasting
-- **File Edits**: Typing in the Monaco Editor triggers `onChange`. The frontend emits a `code-change` event containing `{ roomId, fileName, code }`.
-- **Cursor Tracking**: Monaco's cursor observer fires `cursor-move`. The server broadcasts the exact `{ line, column }` alongside the user's generated hex color code to other clients.
-- **Whiteboard Engine**: Canvas `mousemove` events generate coordinate deltas `(prevPoint, currentPoint)` sent as `draw-line` events. The server performs fan-out broadcasting to render lines simultaneously on all peers.
-
-### 3. Code Execution
-- User selects a file and clicks the **Run** button.
-- The frontend packages the raw string content and the designated language.
-- A REST `POST` payload is dispatched to the Piston API.
-- Piston spins up an ephemeral Docker container, executes the code, and pipes `stdout`/`stderr` back to the client's terminal UI component.
+- **Custom server (`server.ts`)** wraps Next.js and Socket.IO on a single HTTP server so rooms can maintain persistent WebSocket connections. If the default port (`3000`) is busy and `PORT` is unset, it automatically increments to the next port.
+- **In-memory room state** keeps live files, active users, and cursor/selection broadcasts fast without database writes on every keystroke.
+- **PostgreSQL + Better Auth** (`src/lib/db.ts`, `src/lib/auth.ts`) stores user accounts, sessions, and roles. Password-reset emails are logged to the server terminal in development.
 
 ---
 
-## ⚡ Core Engineering Features
-
-### 🧩 Monaco Editor Integration
-Utilizing `@monaco-editor/react` to provide a VS Code-equivalent editing experience on the web. Features integrated:
-- Rich syntax highlighting and auto-completion.
-- Custom decorations injected dynamically for remote cursor rendering.
-- Virtualized DOM rendering for massive files.
-
-### 🔌 Socket.IO Event Infrastructure
-An intricate set of WebSockets events manages the entire collaborative lifecycle:
-- `join-room` / `disconnect`: Manages the ephemeral user session lifecycle and auto-purges zombies.
-- `selection-change`: Broadcasts text highlighting selections in real-time.
-- `create-file` / `delete-file`: Mutations to the virtual file tree are synced with optimistic UI updates.
-
-### 🎨 Fluid UI & Animation System
-Built with **Tailwind CSS v4** and **Framer Motion**:
-- Hardware-accelerated UI transitions.
-- Dynamic theme switching (VS Dark, VS Light, High Contrast) injected dynamically into Monaco and Tailwind context.
-
----
-
-<a id="local-setup-deployment"></a>
-## 🛠️ Local Setup & Deployment
+## Getting Started
 
 ### Prerequisites
-- Node.js `20.x+` (due to Next.js 14+ requirements)
-- Optional: Python/C++ compiler locally if attempting to self-host Piston, but by default, it relies on the public Piston API.
 
-### Development Environment
+- **Node.js** `22+` recommended (`package.json` declares `>=20`; Vitest 5 peer types expect Node 22+ or 24+)
+- **PostgreSQL** database (required for authentication and `/admin`)
+
+### 1. Clone and install
 
 ```bash
 git clone https://github.com/0xqubit5/LiveCollab.git
 cd LiveCollab
-
-# Install standard dependencies
 npm install
-#Run
+```
+
+### 2. Configure environment variables
+
+Copy `.env.example` to `.env.local` and fill in your values:
+
+```bash
+cp .env.example .env.local
+```
+
+| Variable | Required | Description |
+| :--- | :---: | :--- |
+| `BETTER_AUTH_SECRET` | Yes | Random 32+ character secret (`openssl rand -base64 32`) |
+| `BETTER_AUTH_URL` | Yes | App base URL (e.g., `http://localhost:3000`) |
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | No | Enables GitHub OAuth (`/api/auth/callback/github`) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No | Enables Google OAuth (`/api/auth/callback/google`) |
+| `TRUSTED_ORIGINS` | No | Comma-separated extra allowed origins for production |
+
+### 3. Start the dev server
+
+```bash
 npm run dev
 ```
 
-### Production Build
-Because of the custom server, standard Vercel deployments (which enforce serverless architecture) are not supported. LiveCollab must be deployed to a persistent container/VPS service like **Railway**, **Render**, or **AWS EC2**.
+Open [http://localhost:3000](http://localhost:3000).
 
-```bash
-npm run build
-npm start 
+---
+
+## Scripts
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Starts the custom Next.js + Socket.IO server in development mode |
+| `npm run build` | Builds the Next.js production bundle |
+| `npm start` | Starts the custom server in production mode |
+| `npm run lint` | Runs ESLint via `next lint` |
+| `npm test` | Runs Vitest once (`vitest run`) — safe for CI |
+| `npm run test:watch` | Runs Vitest in interactive watch mode |
+
+---
+
+## Project Structure
+
+```text
+LiveCollab/
+├── server.ts                  # Custom HTTP server combining Next.js & Socket.IO
+├── vitest.config.ts           # Vitest configuration (jsdom, @/ alias)
+├── vitest.setup.ts            # Testing Library cleanup & browser mocks
+├── DEPLOY.md                  # Persistent hosting deployment guide
+├── .env.example               # Environment variable template
+└── src/
+    ├── app/
+    │   ├── admin/             # Role-protected admin dashboard
+    │   ├── api/auth/[...all]/ # Better Auth route handler
+    │   ├── auth/              # Sign in, sign up, and password reset pages
+    │   └── room/[roomId]/     # Collaborative coding & whiteboard room
+    ├── components/            # Editor, sidebar, chat, whiteboard, auth & admin UI
+    ├── hooks/useSocket.ts     # Socket.IO client hook
+    └── lib/                   # Auth config, DB pool, Piston client & utilities
 ```
 
 ---
 
-## 📸 Visual Gallery
+## Deployment
 
-### Application Interface
-<img width="1920" height="1080" alt="image" src="public\Images\Screenshot 2026-08-15 053729.png" />
-### Code Editor in Action
-<img width="1920" height="1080" alt="image" src="public\Images\Screenshot 2026-08-15 053434.png" />
-<img width="1920" height="1080" alt="image" src="public\Images\Screenshot 2026-08-15 053604.png" />
+Because LiveCollab relies on a stateful custom server (`server.ts`) for Socket.IO WebSockets, deploy it to a **persistent Node.js host** such as **Render** or **Railway** rather than serverless-only platforms.
+
+**Live deployment:** [https://livecollab-production.up.railway.app](https://livecollab-production.up.railway.app)
+
+```bash
+npm install && npm run build
+npm start
+```
+
+Configure `NODE_ENV=production`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=https://livecollab-production.up.railway.app`, and any optional OAuth keys in your host's environment settings. See [DEPLOY.md](DEPLOY.md) for step-by-step instructions.
 
 ---
 
-## 👨‍💻 Author
+## Screenshots
 
-**Rakesh**
-- GitHub: [@0xqubit5](https://github.com/0xqubit5)
-- LinkedIn: [@Rakesh](https://www.linkedin.com/in/rakesh-712923324/)
+<p align="center">
+  <img src="public/Images/Screenshot%202026-08-15%20053729.png" alt="LiveCollab landing and interface" width="100%" />
+</p>
+<p align="center">
+  <img src="public/Images/Screenshot%202026-08-15%20053434.png" alt="LiveCollab collaborative code editor" width="100%" />
+</p>
+<p align="center">
+  <img src="public/Images/Screenshot%202026-08-15%20053604.png" alt="LiveCollab workspace view" width="100%" />
+</p>
 
-*Made with ❤️ by Rakesh*
+---
+
+## Author
+
+**Rakesh** — [GitHub](https://github.com/0xqubit5) · [LinkedIn](https://www.linkedin.com/in/rakesh-712923324/)
