@@ -1,22 +1,69 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Users, FileCode, Trash2, ChevronRight, ChevronDown, MessageSquare, Files, Folder, FolderOpen, FilePlus, FolderPlus, Download } from 'lucide-react';
 import { cn } from '../lib/utils';
-import JSZip from 'jszip';
-import { saveAs } from 'file-saver';
+
+interface SidebarFile {
+    name: string;
+    language: string;
+    content: string;
+}
+
+interface SidebarUser {
+    id?: string;
+    name?: string;
+    color?: string;
+}
+
+interface FileTreeFileNode extends SidebarFile {
+    type: 'file';
+}
+
+interface FileTreeFolderNode {
+    type: 'folder';
+    children: Record<string, FileTreeNode>;
+}
+
+type FileTreeNode = FileTreeFileNode | FileTreeFolderNode;
+
+interface FileTreeItemProps {
+    name: string;
+    node: FileTreeNode;
+    path: string;
+    activeFile: string;
+    onFileSelect: (name: string) => void;
+    onDeleteFile: (name: string) => void;
+    activeFolder: string;
+    onFolderSelect: (path: string) => void;
+    level?: number;
+}
 
 interface SidebarProps {
     activeCount: number;
-    files: any; // { [name]: { name, language, content } }
+    files: Record<string, SidebarFile>;
     activeFile: string;
     onFileSelect: (name: string) => void;
     onCreateFile: (name: string) => void;
     onDeleteFile: (name: string) => void;
     activeTab: 'files' | 'chat';
     onTabChange: (tab: 'files' | 'chat') => void;
-    users?: any[];
+    users?: SidebarUser[];
     children?: React.ReactNode;
 }
+
+const RESERVED_TREE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+const createEmptyNodeMap = (): Record<string, FileTreeNode> =>
+    Object.create(null) as Record<string, FileTreeNode>;
+
+const sortTreeKeys = (nodes: Record<string, FileTreeNode>) =>
+    Object.keys(nodes).sort((a, b) => {
+        const isAFolder = nodes[a].type === 'folder';
+        const isBFolder = nodes[b].type === 'folder';
+        if (isAFolder && !isBFolder) return -1;
+        if (!isAFolder && isBFolder) return 1;
+        return a.localeCompare(b);
+    });
 
 // Helper to get icon based on extension
 const getFileIcon = (fileName: string) => {
@@ -50,22 +97,43 @@ const getFileIcon = (fileName: string) => {
 };
 
 // Helper to build tree from flat file paths
-const buildFileTree = (files: any) => {
-    const tree: any = {};
+const buildFileTree = (files: Record<string, SidebarFile>): Record<string, FileTreeNode> => {
+    const tree = createEmptyNodeMap();
     Object.keys(files).forEach((path) => {
-        const parts = path.split('/');
+        const parts = path.split('/').filter((part) => part.length > 0 && !RESERVED_TREE_KEYS.has(part));
+        if (parts.length === 0) return;
+
         let current = tree;
-        parts.forEach((part, index) => {
-            if (!current[part]) {
-                current[part] = index === parts.length - 1 ? { ...files[path], type: 'file' } : { type: 'folder', children: {} };
+        for (let index = 0; index < parts.length; index++) {
+            const part = parts[index];
+            const isLeaf = index === parts.length - 1;
+            const existing = current[part];
+
+            if (isLeaf) {
+                if (!existing) {
+                    current[part] = { ...files[path], type: 'file' };
+                }
+                break;
             }
-            current = current[part].children || current[part];
-        });
+
+            if (!existing) {
+                const folder: FileTreeFolderNode = {
+                    type: 'folder',
+                    children: createEmptyNodeMap(),
+                };
+                current[part] = folder;
+                current = folder.children;
+            } else if (existing.type === 'folder') {
+                current = existing.children;
+            } else {
+                break;
+            }
+        }
     });
     return tree;
 };
 
-const FileTreeItem = ({ name, node, path, activeFile, onFileSelect, onDeleteFile, activeFolder, onFolderSelect, level = 0 }: any) => {
+const FileTreeItem = ({ name, node, path, activeFile, onFileSelect, onDeleteFile, activeFolder, onFolderSelect, level = 0 }: FileTreeItemProps) => {
     const [isOpen, setIsOpen] = useState(true);
 
     if (node.type === 'file') {
@@ -125,13 +193,7 @@ const FileTreeItem = ({ name, node, path, activeFile, onFileSelect, onDeleteFile
                         exit={{ height: 0, opacity: 0 }}
                         className="overflow-hidden"
                     >
-                        {Object.keys(node.children).sort((a, b) => {
-                            const isAFolder = node.children[a].type === 'folder';
-                            const isBFolder = node.children[b].type === 'folder';
-                            if (isAFolder && !isBFolder) return -1;
-                            if (!isAFolder && isBFolder) return 1;
-                            return a.localeCompare(b);
-                        }).map((childName) => (
+                        {sortTreeKeys(node.children).map((childName) => (
                             <FileTreeItem
                                 key={childName}
                                 name={childName}
@@ -164,10 +226,10 @@ export default function Sidebar({
     users = [],
     children
 }: SidebarProps) {
-    const [isCreatingFile, setIsCreatingFile] = useState(false);
-    const [isCreatingFolder, setIsCreatingFolder] = useState(false);
+    const [creatingMode, setCreatingMode] = useState<'file' | 'folder' | null>(null);
     const [newItemName, setNewItemName] = useState("");
     const [activeFolder, setActiveFolder] = useState<string>("");
+    const isDownloadingRef = useRef(false);
 
     const handleCreateSubmit = (e: React.FormEvent, type: 'file' | 'folder') => {
         e.preventDefault();
@@ -185,25 +247,41 @@ export default function Sidebar({
 
             onCreateFile(finalPath);
             setNewItemName("");
-            setIsCreatingFile(false);
-            setIsCreatingFolder(false);
+            setCreatingMode(null);
         }
     };
 
     const handleDownload = async () => {
-        const zip = new JSZip();
+        if (isDownloadingRef.current) return;
+        isDownloadingRef.current = true;
+        try {
+            const { default: JSZip } = await import('jszip');
+            const zip = new JSZip();
 
-        Object.keys(files).forEach((path) => {
-            if (!path.endsWith('/.keep')) { // Skip placeholder files
-                zip.file(path, files[path].content);
+            Object.keys(files).forEach((path) => {
+                if (path !== '.keep' && !path.endsWith('/.keep')) { // Skip placeholder files
+                    zip.file(path, files[path].content);
+                }
+            });
+
+            const content = await zip.generateAsync({ type: "blob" });
+            const url = URL.createObjectURL(content);
+            try {
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = "LiveCollab-project.zip";
+                link.click();
+            } finally {
+                URL.revokeObjectURL(url);
             }
-        });
-
-        const content = await zip.generateAsync({ type: "blob" });
-        saveAs(content, "LiveCollab-project.zip");
+        } catch (error) {
+            console.error('Failed to download project zip:', error);
+        } finally {
+            isDownloadingRef.current = false;
+        }
     };
 
-    const fileTree = buildFileTree(files);
+    const fileTree = useMemo(() => buildFileTree(files), [files]);
 
     return (
         <div className="w-64 bg-[#09090b]/50 border-r border-white/5 flex flex-col h-full">
@@ -256,7 +334,7 @@ export default function Sidebar({
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={(e) => { e.stopPropagation(); setIsCreatingFile(true); setIsCreatingFolder(false); }}
+                                            onClick={(e) => { e.stopPropagation(); setCreatingMode('file'); }}
                                             className="p-1 rounded-md hover:bg-white/10 text-zinc-500 hover:text-white"
                                             title="New File"
                                             aria-label="New File"
@@ -265,7 +343,7 @@ export default function Sidebar({
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={(e) => { e.stopPropagation(); setIsCreatingFolder(true); setIsCreatingFile(false); }}
+                                            onClick={(e) => { e.stopPropagation(); setCreatingMode('folder'); }}
                                             className="p-1 rounded-md hover:bg-white/10 text-zinc-500 hover:text-white"
                                             title="New Folder"
                                             aria-label="New Folder"
@@ -277,26 +355,26 @@ export default function Sidebar({
 
                                 {/* New Input */}
                                 <AnimatePresence>
-                                    {(isCreatingFile || isCreatingFolder) && (
+                                    {creatingMode && (
                                         <motion.form
                                             initial={{ opacity: 0, height: 0 }}
                                             animate={{ opacity: 1, height: 'auto' }}
                                             exit={{ opacity: 0, height: 0 }}
-                                            onSubmit={(e) => handleCreateSubmit(e, isCreatingFile ? 'file' : 'folder')}
+                                            onSubmit={(e) => handleCreateSubmit(e, creatingMode)}
                                             className="px-2 mb-2"
                                         >
                                             <div className="flex items-center gap-2 bg-[#1e1e1e] border border-indigo-500/50 rounded-md px-2 py-1">
-                                                {isCreatingFolder ? <Folder className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" /> : <FileCode className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />}
+                                                {creatingMode === 'folder' ? <Folder className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" /> : <FileCode className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />}
                                                 <input
                                                     autoFocus
                                                     type="text"
                                                     value={newItemName}
                                                     onChange={(e) => setNewItemName(e.target.value)}
                                                     onBlur={() => {
-                                                        if (!newItemName) { setIsCreatingFile(false); setIsCreatingFolder(false); }
+                                                        if (!newItemName) setCreatingMode(null);
                                                     }}
                                                     placeholder={
-                                                        isCreatingFile
+                                                        creatingMode === 'file'
                                                             ? (activeFolder ? `${activeFolder}/file.js` : "filename.js")
                                                             : (activeFolder ? `${activeFolder}/folder` : "folder name")
                                                     }
@@ -309,13 +387,7 @@ export default function Sidebar({
 
                                 {/* Recursive File Tree */}
                                 <div className="space-y-0.5">
-                                    {Object.keys(fileTree).sort((a, b) => {
-                                        const isAFolder = fileTree[a].type === 'folder';
-                                        const isBFolder = fileTree[b].type === 'folder';
-                                        if (isAFolder && !isBFolder) return -1;
-                                        if (!isAFolder && isBFolder) return 1;
-                                        return a.localeCompare(b);
-                                    }).map((name) => (
+                                    {sortTreeKeys(fileTree).map((name) => (
                                         <FileTreeItem
                                             key={name}
                                             name={name}
@@ -342,7 +414,7 @@ export default function Sidebar({
                             </div>
                             <div className="px-2 space-y-1">
                                 {users.length > 0 ? (
-                                    users.map((user: any, idx: number) => (
+                                    users.map((user, idx) => (
                                         <div key={user.id || idx} className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-white/5 border border-white/5 overflow-hidden">
                                             <div
                                                 className="w-2 h-2 rounded-full flex-none"

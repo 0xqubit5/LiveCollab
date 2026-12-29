@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -41,6 +41,7 @@ interface AdminDashboardProps {
 }
 
 const PAGE_SIZE = 10;
+const dateFormatter = new Intl.DateTimeFormat(undefined);
 
 export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -52,8 +53,10 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const fetchUsers = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setIsLoading(true);
     setError(null);
     try {
@@ -73,6 +76,8 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
         },
       });
 
+      if (requestId !== requestIdRef.current) return;
+
       if (listError) {
         setError(listError.message || "Failed to load users.");
         return;
@@ -81,9 +86,12 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
       setUsers((data?.users as AdminUser[]) || []);
       setTotal(data?.total || 0);
     } catch {
+      if (requestId !== requestIdRef.current) return;
       setError("Network error while loading users.");
     } finally {
-      setIsLoading(false);
+      if (requestId === requestIdRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [activeSearch, offset]);
 
@@ -97,87 +105,94 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
     setActiveSearch(searchInput.trim());
   };
 
-  const handleToggleRole = async (user: AdminUser) => {
-    const nextRole = user.role === "admin" ? "user" : "admin";
-    setBusyUserId(user.id);
+  const runUserAction = async (
+    userId: string,
+    action: () => Promise<{ error?: { message?: string } | null }>,
+    {
+      fallbackError,
+      networkError,
+      successMessage,
+      refetch = false,
+    }: {
+      fallbackError: string;
+      networkError: string;
+      successMessage: string;
+      refetch?: boolean;
+    }
+  ) => {
+    setBusyUserId(userId);
     setError(null);
     setNotice(null);
     try {
-      const { error: roleError } = await authClient.admin.setRole({
-        userId: user.id,
-        role: nextRole,
-      });
-      if (roleError) {
-        setError(roleError.message || "Failed to update user role.");
+      const { error: actionError } = await action();
+      if (actionError) {
+        setError(actionError.message || fallbackError);
         return;
       }
-      setNotice(`Updated ${user.email} role to ${nextRole}.`);
-      await fetchUsers();
+      setNotice(successMessage);
+      if (refetch) {
+        await fetchUsers();
+      }
     } catch {
-      setError("Network error while updating user role.");
+      setError(networkError);
     } finally {
       setBusyUserId(null);
     }
+  };
+
+  const handleToggleRole = async (user: AdminUser) => {
+    const nextRole = user.role === "admin" ? "user" : "admin";
+    await runUserAction(
+      user.id,
+      () => authClient.admin.setRole({ userId: user.id, role: nextRole }),
+      {
+        fallbackError: "Failed to update user role.",
+        networkError: "Network error while updating user role.",
+        successMessage: `Updated ${user.email} role to ${nextRole}.`,
+        refetch: true,
+      }
+    );
   };
 
   const handleToggleBan = async (user: AdminUser) => {
-    setBusyUserId(user.id);
-    setError(null);
-    setNotice(null);
-    try {
-      if (user.banned) {
-        const { error: unbanError } = await authClient.admin.unbanUser({
-          userId: user.id,
-        });
-        if (unbanError) {
-          setError(unbanError.message || "Failed to unban user.");
-          return;
-        }
-        setNotice(`Unbanned ${user.email}.`);
-      } else {
-        const { error: banError } = await authClient.admin.banUser({
-          userId: user.id,
-          banReason: "Suspended by administrator",
-        });
-        if (banError) {
-          setError(banError.message || "Failed to ban user.");
-          return;
-        }
-        setNotice(`Banned ${user.email} and revoked active sessions.`);
+    await runUserAction(
+      user.id,
+      () =>
+        user.banned
+          ? authClient.admin.unbanUser({ userId: user.id })
+          : authClient.admin.banUser({
+              userId: user.id,
+              banReason: "Suspended by administrator",
+            }),
+      {
+        fallbackError: user.banned
+          ? "Failed to unban user."
+          : "Failed to ban user.",
+        networkError: "Network error while updating ban status.",
+        successMessage: user.banned
+          ? `Unbanned ${user.email}.`
+          : `Banned ${user.email} and revoked active sessions.`,
+        refetch: true,
       }
-      await fetchUsers();
-    } catch {
-      setError("Network error while updating ban status.");
-    } finally {
-      setBusyUserId(null);
-    }
+    );
   };
 
   const handleRevokeSessions = async (user: AdminUser) => {
-    setBusyUserId(user.id);
-    setError(null);
-    setNotice(null);
-    try {
-      const { error: revokeError } =
-        await authClient.admin.revokeUserSessions({
-          userId: user.id,
-        });
-      if (revokeError) {
-        setError(revokeError.message || "Failed to revoke sessions.");
-        return;
+    await runUserAction(
+      user.id,
+      () => authClient.admin.revokeUserSessions({ userId: user.id }),
+      {
+        fallbackError: "Failed to revoke sessions.",
+        networkError: "Network error while revoking sessions.",
+        successMessage: `Revoked all active sessions for ${user.email}.`,
       }
-      setNotice(`Revoked all active sessions for ${user.email}.`);
-    } catch {
-      setError("Network error while revoking sessions.");
-    } finally {
-      setBusyUserId(null);
-    }
+    );
   };
 
   const adminCountOnPage = users.filter((u) => u.role === "admin").length;
   const bannedCountOnPage = users.filter((u) => Boolean(u.banned)).length;
-  const pageStart = total === 0 ? 0 : offset + 1;
-  const pageEnd = Math.min(offset + PAGE_SIZE, total);
+  const pageStart = total === 0 || offset >= total ? 0 : offset + 1;
+  const pageEnd = pageStart === 0 ? 0 : Math.min(offset + PAGE_SIZE, total);
 
   return (
     <div className="min-h-screen bg-[#050505] text-zinc-100 light:bg-[#f6efe2] light:text-[#2b1d14] selection:bg-indigo-500/30 light:selection:bg-[#6f4528]/20">
@@ -356,7 +371,7 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
                     const isSelf = user.id === currentUser.id;
                     const isBusy = busyUserId === user.id;
                     const isAdmin = user.role === "admin";
-                    const joined = new Intl.DateTimeFormat(undefined).format(
+                    const joined = dateFormatter.format(
                       new Date(user.createdAt)
                     );
 
@@ -371,10 +386,11 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
                               <img
                                 src={user.image}
                                 alt={user.name}
+                                referrerPolicy="no-referrer"
                                 className="h-8 w-8 rounded-full border border-white/10 object-cover"
                               />
                             ) : (
-                              <div className="flex h-8 w-8 items-center justify-center rounded-full border border-indigo-500/30 bg-indigo-500/15 text-xs font-bold text-indigo-300">
+                              <div className="flex h-8 w-8 items-center justify-center rounded-full border border-indigo-500/30 bg-indigo-500/15 text-xs font-bold text-indigo-300 light:border-[#6f4528]/30 light:bg-[#6f4528]/12 light:text-[#5c3920]">
                                 {(user.name || user.email)[0]?.toUpperCase()}
                               </div>
                             )}

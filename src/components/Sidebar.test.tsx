@@ -1,13 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import JSZip from "jszip";
-import { saveAs } from "file-saver";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import Sidebar from "@/components/Sidebar";
-
-vi.mock("file-saver", () => ({
-  saveAs: vi.fn(),
-}));
 
 type SidebarFileMap = Record<
   string,
@@ -63,6 +58,10 @@ function expectBefore(first: HTMLElement, second: HTMLElement) {
 }
 
 describe("Sidebar", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("renders folders before files in alphabetical order", () => {
     renderSidebar();
 
@@ -238,27 +237,67 @@ describe("Sidebar", () => {
 
   it("downloads a zip excluding .keep placeholders without resetting active folder", async () => {
     const user = userEvent.setup();
-    renderSidebar();
-
-    await user.click(screen.getByText("src"));
-    await user.click(screen.getByRole("button", { name: "Download Project" }));
-
-    await waitFor(() => {
-      expect(saveAs).toHaveBeenCalledTimes(1);
+    const createObjectURL = vi.fn<(obj: Blob | MediaSource) => string>(() => "blob:livecollab-zip");
+    const revokeObjectURL = vi.fn();
+    const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
+    const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, "revokeObjectURL");
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      writable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      writable: true,
+      value: revokeObjectURL,
     });
 
-    const [blob, filename] = vi.mocked(saveAs).mock.calls[0];
-    expect(filename).toBe("LiveCollab-project.zip");
-    expect(blob).toBeInstanceOf(Blob);
+    let downloaded: { download: string; href: string } | null = null;
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloaded = { download: this.download, href: this.href };
+      });
 
-    const zip = await JSZip.loadAsync(blob as Blob);
-    expect(Object.keys(zip.files)).toContain("main.js");
-    expect(Object.keys(zip.files)).toContain("src/a.ts");
-    expect(Object.keys(zip.files)).not.toContain("empty/.keep");
-    expect(await zip.file("main.js")?.async("string")).toBe("console.log('hi');");
+    try {
+      renderSidebar();
 
-    await user.click(screen.getByRole("button", { name: "New File" }));
-    expect(screen.getByPlaceholderText("src/file.js")).toBeInTheDocument();
+      await user.click(screen.getByText("src"));
+      await user.click(screen.getByRole("button", { name: "Download Project" }));
+
+      await waitFor(() => {
+        expect(createObjectURL).toHaveBeenCalledTimes(1);
+      });
+
+      const blob = createObjectURL.mock.calls[0][0] as Blob;
+      expect(blob).toBeInstanceOf(Blob);
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(downloaded).toEqual({
+        download: "LiveCollab-project.zip",
+        href: "blob:livecollab-zip",
+      });
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:livecollab-zip");
+
+      const zip = await JSZip.loadAsync(blob);
+      expect(Object.keys(zip.files)).toContain("main.js");
+      expect(Object.keys(zip.files)).toContain("src/a.ts");
+      expect(Object.keys(zip.files)).not.toContain("empty/.keep");
+      expect(await zip.file("main.js")?.async("string")).toBe("console.log('hi');");
+
+      await user.click(screen.getByRole("button", { name: "New File" }));
+      expect(screen.getByPlaceholderText("src/file.js")).toBeInTheDocument();
+    } finally {
+      if (originalCreateObjectURL) {
+        Object.defineProperty(URL, "createObjectURL", originalCreateObjectURL);
+      } else {
+        delete (URL as { createObjectURL?: unknown }).createObjectURL;
+      }
+      if (originalRevokeObjectURL) {
+        Object.defineProperty(URL, "revokeObjectURL", originalRevokeObjectURL);
+      } else {
+        delete (URL as { revokeObjectURL?: unknown }).revokeObjectURL;
+      }
+    }
   });
 
   it("shows activeCount and syncing fallback when users are absent", () => {

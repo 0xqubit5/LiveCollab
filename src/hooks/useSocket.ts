@@ -13,14 +13,16 @@ export const useSocket = () => {
             path: '/socket.io', // Ensure this matches server config if set
         });
 
-        socketInstance.on('connect', () => {
-            console.log('Connected to socket server');
-        });
+        const handleConnect = () => {
+            setSocket(socketInstance);
+        };
 
-        setSocket(socketInstance);
+        socketInstance.on('connect', handleConnect);
 
         return () => {
+            socketInstance.off('connect', handleConnect);
             socketInstance.disconnect();
+            setSocket(null);
         };
     }, []);
 

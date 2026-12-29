@@ -32,7 +32,6 @@ export interface AuthCardProps {
 }
 
 type AuthMode = "sign-in" | "sign-up" | "forgot-password";
-//Common password list
 const COMMON_PASSWORDS = new Set([
   "12345678",
   "password",
@@ -198,10 +197,12 @@ export default function AuthCard({
     setSuccess(null);
 
     if (!socialProviders[provider]) {
-      const envPrefix = provider === "google" ? "GOOGLE" : "GITHUB";
-      setError(
-        `${provider === "google" ? "Google" : "GitHub"} OAuth is not configured yet. Add ${envPrefix}_CLIENT_ID and ${envPrefix}_CLIENT_SECRET to .env.local and restart the server.`
-      );
+      const config = OAUTH_PROVIDERS.find((p) => p.id === provider);
+      if (config) {
+        setError(
+          `${config.label} OAuth is not configured yet. Add ${config.envPrefix}_CLIENT_ID and ${config.envPrefix}_CLIENT_SECRET to .env.local and restart the server.`
+        );
+      }
       return;
     }
 
@@ -225,13 +226,11 @@ export default function AuthCard({
     e.preventDefault();
     setError(null);
     setSuccess(null);
-// Null email address
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
       setError("Please enter your email address.");
       return;
     }
-// Forget Password
     if (mode === "forgot-password") {
       setIsLoading(true);
       try {
@@ -349,9 +348,9 @@ export default function AuthCard({
       </Link>
 
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
+        transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35 }}
         className="relative z-10 w-full max-w-md rounded-2xl border border-white/10 bg-zinc-900/75 p-8 shadow-2xl shadow-indigo-950/30 backdrop-blur-xl"
       >
         {/* Brand */}
@@ -385,7 +384,8 @@ export default function AuthCard({
           <button
             type="button"
             onClick={() => switchMode("sign-in")}
-            className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-white cursor-pointer"
+            disabled={anyBusy}
+            className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Back to sign in
@@ -405,7 +405,8 @@ export default function AuthCard({
                   role="tab"
                   aria-selected={active}
                   onClick={() => switchMode(tab.mode)}
-                  className={`rounded-lg py-2 text-xs font-semibold transition-all cursor-pointer ${
+                  disabled={anyBusy}
+                  className={`rounded-lg py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${
                     active
                       ? "bg-indigo-600 text-white shadow-sm shadow-indigo-900/40"
                       : "text-zinc-400 hover:text-white"
@@ -579,7 +580,8 @@ export default function AuthCard({
                         <button
                           type="button"
                           onClick={() => switchMode("forgot-password")}
-                          className="text-xs font-medium text-indigo-400 transition-colors hover:text-indigo-300 cursor-pointer"
+                          disabled={anyBusy}
+                          className="text-xs font-medium text-indigo-400 transition-colors hover:text-indigo-300 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                         >
                           Forgot password?
                         </button>
@@ -640,7 +642,8 @@ export default function AuthCard({
             <button
               type="button"
               onClick={() => switchMode(isSignIn ? "sign-up" : "sign-in")}
-              className="font-semibold text-indigo-400 transition-colors hover:text-indigo-300 cursor-pointer"
+              disabled={anyBusy}
+              className="font-semibold text-indigo-400 transition-colors hover:text-indigo-300 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
             >
               {isSignIn ? "Create an account" : "Sign in"}
             </button>

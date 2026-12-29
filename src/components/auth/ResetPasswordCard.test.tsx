@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -8,12 +7,6 @@ const mockResetPassword = vi.fn();
 
 vi.mock("@/lib/auth-client", () => ({
   resetPassword: (...args: unknown[]) => mockResetPassword(...args),
-}));
-
-vi.mock("framer-motion", () => ({
-  motion: {
-    div: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  },
 }));
 
 vi.mock("../ThemeToggle", () => ({

@@ -16,12 +16,17 @@ function createMockSocket() {
     on: vi.fn((event: string, handler: (msg: ChatMessage) => void) => {
       listeners.set(event, handler);
     }),
-    off: vi.fn((event: string) => {
-      listeners.delete(event);
+    off: vi.fn((event: string, handler: (msg: ChatMessage) => void) => {
+      if (listeners.get(event) === handler) {
+        listeners.delete(event);
+      }
     }),
     emit: vi.fn(),
     trigger(event: string, payload: ChatMessage) {
       listeners.get(event)?.(payload);
+    },
+    getHandler(event: string) {
+      return listeners.get(event);
     },
   };
 }
@@ -102,9 +107,12 @@ describe("Chat", () => {
     const socket = createMockSocket();
     const { unmount } = render(<Chat roomId="room-1" socket={socket} userName="Alice" />);
 
+    const handler = socket.getHandler("chat-message");
+    expect(handler).toBeTypeOf("function");
+
     unmount();
 
-    expect(socket.off).toHaveBeenCalledWith("chat-message");
+    expect(socket.off).toHaveBeenCalledWith("chat-message", handler);
   });
 
   describe("incoming messages", () => {
@@ -171,9 +179,12 @@ describe("Chat", () => {
         <Chat roomId="room-1" socket={firstSocket} userName="Alice" />
       );
 
+      const firstHandler = firstSocket.getHandler("chat-message");
+      expect(firstHandler).toBeTypeOf("function");
+
       rerender(<Chat roomId="room-1" socket={secondSocket} userName="Alice" />);
 
-      expect(firstSocket.off).toHaveBeenCalledWith("chat-message");
+      expect(firstSocket.off).toHaveBeenCalledWith("chat-message", firstHandler);
       expect(secondSocket.on).toHaveBeenCalledWith("chat-message", expect.any(Function));
 
       act(() => {

@@ -13,6 +13,7 @@ export default function UserMenu() {
   const [open, setOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -23,7 +24,10 @@ export default function UserMenu() {
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -68,10 +72,16 @@ export default function UserMenu() {
   const handleSignOut = async () => {
     setIsSigningOut(true);
     try {
-      await signOut();
+      const result = await signOut();
+      if (result?.error) {
+        console.error("Sign out failed:", result.error);
+        return;
+      }
       setOpen(false);
       router.push("/");
       router.refresh();
+    } catch (err) {
+      console.error("Sign out failed:", err);
     } finally {
       setIsSigningOut(false);
     }
@@ -80,6 +90,7 @@ export default function UserMenu() {
   return (
     <div ref={menuRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
@@ -90,6 +101,7 @@ export default function UserMenu() {
           <img
             src={user.image}
             alt={user.name || "User avatar"}
+            referrerPolicy="no-referrer"
             className="h-7 w-7 rounded-full object-cover"
           />
         ) : (

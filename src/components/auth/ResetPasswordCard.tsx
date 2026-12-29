@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
@@ -86,10 +85,7 @@ export default function ResetPasswordCard({
       </Link>
       <ThemeToggle className="absolute right-6 top-6 z-10 backdrop-blur-md" />
 
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
+      <div
         className="relative z-10 w-full max-w-md rounded-2xl border border-white/10 bg-zinc-900/75 p-8 shadow-2xl shadow-indigo-950/30 light:border-[#5c3d2e]/20 light:bg-[#fbf6ec]/90 light:shadow-[#4a2e1b]/15 backdrop-blur-xl"
       >
         <Link
@@ -121,9 +117,9 @@ export default function ResetPasswordCard({
         {error && (
           <div
             role="alert"
-            className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200"
+            className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200 light:border-[#9c3a2b]/30 light:bg-[#9c3a2b]/10 light:text-[#8c3224]"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400 light:text-[#8c3224]" aria-hidden="true" />
             <span className="leading-relaxed">{error}</span>
           </div>
         )}
@@ -132,9 +128,9 @@ export default function ResetPasswordCard({
           <div className="space-y-5">
             <div
               role="status"
-              className="flex items-start gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-3 text-xs text-emerald-200"
+              className="flex items-start gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-3 text-xs text-emerald-200 light:border-[#4e6b3f]/30 light:bg-[#4e6b3f]/10 light:text-[#3d5630]"
             >
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400 light:text-[#3d5630]" aria-hidden="true" />
               <span className="leading-relaxed">
                 Your password has been updated. You can now sign in with your
                 new password.
@@ -226,7 +222,7 @@ export default function ResetPasswordCard({
             Request a new reset link
           </Link>
         )}
-      </motion.div>
+      </div>
     </div>
   );
 }

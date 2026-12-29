@@ -1,28 +1,53 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, MessageSquare } from 'lucide-react';
 
+interface ChatMessage {
+    sender: string;
+    message: string;
+    timestamp: string;
+}
+
+interface ChatSocket {
+    on(event: 'chat-message', listener: (msg: ChatMessage) => void): unknown;
+    off(event: 'chat-message', listener: (msg: ChatMessage) => void): unknown;
+    emit(event: 'chat-message', payload: { roomId: string; message: string; userName: string }): unknown;
+}
+
 interface ChatProps {
     roomId: string;
-    socket: any;
+    socket: ChatSocket | null;
     userName: string;
 }
 
 export default function Chat({ roomId, socket, userName }: ChatProps) {
-    const [messages, setMessages] = useState<any[]>([]);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [newMessage, setNewMessage] = useState("");
     const bottomRef = useRef<HTMLDivElement>(null);
+    const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
         if (!socket) return;
 
-        socket.on('chat-message', (msg: any) => {
+        const handleMessage = (msg: ChatMessage) => {
             setMessages(prev => [...prev, msg]);
             // Scroll to bottom
-            setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
-        });
+            if (scrollTimeoutRef.current !== null) {
+                clearTimeout(scrollTimeoutRef.current);
+            }
+            scrollTimeoutRef.current = setTimeout(() => {
+                scrollTimeoutRef.current = null;
+                bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+        };
+
+        socket.on('chat-message', handleMessage);
 
         return () => {
-            socket.off('chat-message');
+            socket.off('chat-message', handleMessage);
+            if (scrollTimeoutRef.current !== null) {
+                clearTimeout(scrollTimeoutRef.current);
+                scrollTimeoutRef.current = null;
+            }
         };
     }, [socket]);
 
@@ -30,7 +55,7 @@ export default function Chat({ roomId, socket, userName }: ChatProps) {
         e.preventDefault();
         if (!newMessage.trim()) return;
 
-        socket.emit('chat-message', { roomId, message: newMessage, userName });
+        socket?.emit('chat-message', { roomId, message: newMessage, userName });
         setNewMessage("");
     };
 

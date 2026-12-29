@@ -15,18 +15,69 @@ interface DrawProps {
     width: number;
 }
 
+interface DrawLineEvent extends DrawProps {
+    roomId: string;
+}
+
+interface WhiteboardSocket {
+    on(event: 'draw-line', listener: (payload: DrawProps) => void): unknown;
+    on(event: 'clear-board', listener: () => void): unknown;
+    off(event: 'draw-line', listener: (payload: DrawProps) => void): unknown;
+    off(event: 'clear-board', listener: () => void): unknown;
+    emit(event: 'draw-line', payload: DrawLineEvent): unknown;
+    emit(event: 'clear-board', payload: { roomId: string }): unknown;
+}
+
 interface WhiteboardProps {
     roomId: string;
-    socket: any;
+    socket: WhiteboardSocket | null;
 }
+
+// Curated Palette
+const COLORS = [
+    '#ffffff', // White
+    '#ef4444', // Red
+    '#f97316', // Orange
+    '#eab308', // Yellow
+    '#22c55e', // Green
+    '#06b6d4', // Cyan
+    '#3b82f6', // Blue
+    '#a855f7', // Purple
+    '#ec4899', // Pink
+] as const;
+
+const drawSegment = (
+    ctx: CanvasRenderingContext2D,
+    { prevPoint, currentPoint, color, width }: DrawProps,
+    isHighlighter?: boolean
+) => {
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.globalAlpha = (isHighlighter ?? (width > 10 && color !== '#1e1e1e')) ? 0.5 : 1.0;
+
+    if (prevPoint) {
+        ctx.moveTo(prevPoint.x, prevPoint.y);
+        ctx.lineTo(currentPoint.x, currentPoint.y);
+        ctx.stroke();
+    } else {
+        ctx.fillStyle = color;
+        ctx.arc(currentPoint.x, currentPoint.y, width / 2, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.globalAlpha = 1.0; // Reset
+};
 
 export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const [isDrawing, setIsDrawing] = useState(false);
+    const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+    const rectRef = useRef<DOMRect | null>(null);
+    const isDrawingRef = useRef(false);
 
     // Tools: 'pen', 'highlighter', 'eraser'
     const [tool, setTool] = useState<'pen' | 'highlighter' | 'eraser'>('pen');
-    const [color, setColor] = useState('#ffffff');
+    const [color, setColor] = useState<string>('#ffffff');
     const [lineWidth, setLineWidth] = useState(3);
     const prevPoint = useRef<Point | null>(null);
 
@@ -37,60 +88,53 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
+        ctxRef.current = ctx;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        const updateRect = () => {
+            rectRef.current = canvas.getBoundingClientRect();
+        };
+
         const resize = () => {
             const parent = canvas.parentElement;
             if (parent) {
-                canvas.width = parent.clientWidth;
-                canvas.height = parent.clientHeight;
-                ctx.lineCap = 'round';
-                ctx.lineJoin = 'round';
+                const nextWidth = parent.clientWidth;
+                const nextHeight = parent.clientHeight;
+                if (canvas.width !== nextWidth || canvas.height !== nextHeight) {
+                    canvas.width = nextWidth;
+                    canvas.height = nextHeight;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                }
             }
+            updateRect();
         };
 
         resize();
         window.addEventListener('resize', resize);
+        window.addEventListener('scroll', updateRect, true);
 
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        return () => window.removeEventListener('resize', resize);
+        return () => {
+            window.removeEventListener('resize', resize);
+            window.removeEventListener('scroll', updateRect, true);
+        };
     }, []);
 
     // Socket Events
     useEffect(() => {
         if (!socket) return;
 
-        const handleDrawLine = ({ prevPoint, currentPoint, color, width }: DrawProps) => {
-            const ctx = canvasRef.current?.getContext('2d');
+        const handleDrawLine = (payload: DrawProps) => {
+            const ctx = ctxRef.current ?? canvasRef.current?.getContext('2d') ?? null;
             if (!ctx) return;
-
-            ctx.beginPath();
-            ctx.strokeStyle = color;
-            ctx.lineWidth = width;
-
-            // For highlighter effect
-            if (width > 10 && color !== '#1e1e1e') {
-                ctx.globalAlpha = 0.5;
-            } else {
-                ctx.globalAlpha = 1.0;
-            }
-
-            if (prevPoint) {
-                ctx.moveTo(prevPoint.x, prevPoint.y);
-                ctx.lineTo(currentPoint.x, currentPoint.y);
-                ctx.stroke();
-            } else {
-                ctx.fillStyle = color;
-                ctx.arc(currentPoint.x, currentPoint.y, width / 2, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.globalAlpha = 1.0; // Reset
+            drawSegment(ctx, payload);
         };
 
         const handleClear = () => {
             const canvas = canvasRef.current;
             if (!canvas) return;
-            const ctx = canvas.getContext('2d');
+            const ctx = ctxRef.current ?? canvas.getContext('2d');
             if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
         };
 
@@ -106,7 +150,8 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
     const computePointInCanvas = (e: React.MouseEvent<HTMLCanvasElement>) => {
         const canvas = canvasRef.current;
         if (!canvas) return null;
-        const rect = canvas.getBoundingClientRect();
+        const rect = rectRef.current ?? canvas.getBoundingClientRect();
+        rectRef.current = rect;
         return {
             x: e.clientX - rect.left,
             y: e.clientY - rect.top
@@ -114,17 +159,20 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
     };
 
     const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
-        setIsDrawing(true);
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        rectRef.current = canvas.getBoundingClientRect();
+        isDrawingRef.current = true;
         prevPoint.current = computePointInCanvas(e);
     };
 
     const draw = (e: React.MouseEvent<HTMLCanvasElement>) => {
-        if (!isDrawing) return;
+        if (!isDrawingRef.current) return;
 
         const currentPoint = computePointInCanvas(e);
         if (!currentPoint || !prevPoint.current) return;
 
-        const ctx = canvasRef.current?.getContext('2d');
+        const ctx = ctxRef.current ?? canvasRef.current?.getContext('2d') ?? null;
         if (!ctx) return;
 
         let drawColor = color;
@@ -139,20 +187,19 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
             isHighlighter = true;
         }
 
-        ctx.beginPath();
-        ctx.strokeStyle = drawColor;
-        ctx.lineWidth = drawWidth;
-
-        if (isHighlighter) ctx.globalAlpha = 0.5;
-
-        ctx.moveTo(prevPoint.current.x, prevPoint.current.y);
-        ctx.lineTo(currentPoint.x, currentPoint.y);
-        ctx.stroke();
-
-        ctx.globalAlpha = 1.0;
+        drawSegment(
+            ctx,
+            {
+                prevPoint: prevPoint.current,
+                currentPoint,
+                color: drawColor,
+                width: drawWidth,
+            },
+            isHighlighter
+        );
 
         // Emit
-        socket.emit('draw-line', {
+        socket?.emit('draw-line', {
             roomId,
             prevPoint: prevPoint.current,
             currentPoint,
@@ -164,15 +211,15 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
     };
 
     const stopDrawing = () => {
-        setIsDrawing(false);
+        isDrawingRef.current = false;
         prevPoint.current = null;
     };
 
     const clearBoard = () => {
-        socket.emit('clear-board', { roomId });
+        socket?.emit('clear-board', { roomId });
         const canvas = canvasRef.current;
         if (canvas) {
-            const ctx = canvas.getContext('2d');
+            const ctx = ctxRef.current ?? canvas.getContext('2d');
             ctx?.clearRect(0, 0, canvas.width, canvas.height);
         }
     };
@@ -185,19 +232,6 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
         link.href = canvas.toDataURL();
         link.click();
     };
-
-    // Curated Palette
-    const colors = [
-        '#ffffff', // White
-        '#ef4444', // Red
-        '#f97316', // Orange
-        '#eab308', // Yellow
-        '#22c55e', // Green
-        '#06b6d4', // Cyan
-        '#3b82f6', // Blue
-        '#a855f7', // Purple
-        '#ec4899', // Pink
-    ];
 
     return (
         <div className="relative w-full h-full bg-[#1e1e1e] overflow-hidden cursor-crosshair">
@@ -234,7 +268,7 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
                             onClick={() => setTool('pen')}
                             aria-label="Pen tool"
                             className={cn(
-                                "p-3 rounded-xl transition-all duration-200 relative group",
+                                "p-3 rounded-xl transition-all duration-200 relative",
                                 tool === 'pen' ? "bg-indigo-600 text-white shadow-lg shadow-indigo-500/30" : "text-zinc-500 hover:text-white"
                             )}
                         >
@@ -246,7 +280,7 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
                             onClick={() => setTool('highlighter')}
                             aria-label="Highlighter tool"
                             className={cn(
-                                "p-3 rounded-xl transition-all duration-200 relative group",
+                                "p-3 rounded-xl transition-all duration-200 relative",
                                 tool === 'highlighter' ? "bg-pink-600 text-white shadow-lg shadow-pink-500/30" : "text-zinc-500 hover:text-white"
                             )}
                         >
@@ -257,7 +291,7 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
                             onClick={() => setTool('eraser')}
                             aria-label="Eraser tool"
                             className={cn(
-                                "p-3 rounded-xl transition-all duration-200 relative group",
+                                "p-3 rounded-xl transition-all duration-200 relative",
                                 tool === 'eraser' ? "bg-zinc-700 text-zinc-100 shadow-lg" : "text-zinc-500 hover:text-white"
                             )}
                         >
@@ -268,7 +302,7 @@ export default function Whiteboard({ roomId, socket }: WhiteboardProps) {
                     {/* Color Swatches (Only for pen/highlighter) */}
                     {(tool === 'pen' || tool === 'highlighter') && (
                         <div className="flex items-center gap-2 px-2 py-1 overflow-x-auto max-w-xs custom-scrollbar">
-                            {colors.map((c) => (
+                            {COLORS.map((c) => (
                                 <motion.button
                                     key={c}
                                     onClick={() => setColor(c)}

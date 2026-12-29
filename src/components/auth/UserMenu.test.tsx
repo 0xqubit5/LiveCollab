@@ -128,10 +128,9 @@ describe("UserMenu", () => {
 
     render(<UserMenu />);
 
-    expect(screen.getByRole("img", { name: "Ada Lovelace" })).toHaveAttribute(
-      "src",
-      "https://example.com/ada.png",
-    );
+    const avatar = screen.getByRole("img", { name: "Ada Lovelace" });
+    expect(avatar).toHaveAttribute("src", "https://example.com/ada.png");
+    expect(avatar).toHaveAttribute("referrerpolicy", "no-referrer");
     expect(screen.getByRole("button", { name: /Ada/ })).toBeInTheDocument();
   });
 
@@ -215,6 +214,7 @@ describe("UserMenu", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveFocus();
   });
 
   it("hides Admin Dashboard for non-admin users", async () => {
@@ -269,5 +269,31 @@ describe("UserMenu", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(push).toHaveBeenCalledWith("/");
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("logs errors and does not redirect when signOut returns an error or rejects", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = userEvent.setup();
+    mockSignedIn();
+    mockSignOut.mockResolvedValueOnce({ error: { message: "Failed" } });
+
+    render(<UserMenu />);
+    await user.click(screen.getByRole("button", { name: /Ada/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
+
+    expect(errorSpy).toHaveBeenCalledWith("Sign out failed:", { message: "Failed" });
+    expect(push).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeEnabled();
+
+    mockSignOut.mockRejectedValueOnce(new Error("Offline"));
+    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
+
+    expect(errorSpy).toHaveBeenCalledTimes(2);
+    expect(push).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeEnabled();
+    errorSpy.mockRestore();
   });
 });
