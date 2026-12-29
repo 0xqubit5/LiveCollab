@@ -1,6 +1,6 @@
 {
-  "name": "LiveCollab",
-  "version": "0.3.4",
+  "name": "livecollab",
+  "version": "0.6.4",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,41 +8,60 @@
     "LiveCollab": "cross-env NODE_ENV=production tsx server.ts",
     "build": "next build",
     "start": "cross-env NODE_ENV=production tsx server.ts",
-    "lint": "next lint"
+    "lint": "eslint src server.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
-    "@samasante/liquid-glass": "^0.1.1",
-    "@types/file-saver": "^2.0.7",
-    "axios": "^1.13.2",
+    "better-auth": "^1.7.31",
     "clsx": "^2.1.1",
-    "file-saver": "^2.0.5",
+    "cross-env": "^10.0.0",
     "framer-motion": "^12.23.26",
     "jszip": "^3.10.1",
     "lucide-react": "^0.562.0",
     "nanoid": "^5.1.6",
-    "next": "16.1.1",
+    "next": "^16.5.3",
+    "pg": "^8.23.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",
     "tailwind-merge": "^3.4.0",
-    "tailwindcss-animate": "^1.0.7",
-    "ts-node": "^10.9.2",
-    "tsx": "^4.21.0",
-    "typescript": "^5"
+    "tsx": "^4.21.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "cross-env": "^10.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^9",
-    "eslint-config-next": "16.1.1",
-    "tailwindcss": "^4"
+    "eslint-config-next": "16.5.3",
+    "jsdom": "^31.3.0",
+    "tailwindcss": "^4",
+    "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "description": "Real-time code collaboration platform for developers",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0xqubit5/LiveCollab.git"
+  },
+  "keywords": [],
+  "bugs": {
+    "url": "https://github.com/0xqubit5/LiveCollab/issues"
+  },
+  "homepage": "https://github.com/0xqubit5/LiveCollab#readme",
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "sharp@0.35.6": true,
+    "unrs-resolver@1.11.1": true
   }
 }

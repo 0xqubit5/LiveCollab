@@ -1,35 +1,59 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, MessageSquare } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+
+interface ChatMessage {
+    sender: string;
+    message: string;
+    timestamp: string;
+}
+
+interface ChatSocket {
+    on(event: 'chat-message', listener: (msg: ChatMessage) => void): unknown;
+    off(event: 'chat-message', listener: (msg: ChatMessage) => void): unknown;
+    emit(event: 'chat-message', payload: { roomId: string; message: string; userName: string }): unknown;
+}
 
 interface ChatProps {
     roomId: string;
-    socket: any;
+    socket: ChatSocket | null;
     userName: string;
 }
 
 export default function Chat({ roomId, socket, userName }: ChatProps) {
-    const [messages, setMessages] = useState<any[]>([]);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [newMessage, setNewMessage] = useState("");
     const bottomRef = useRef<HTMLDivElement>(null);
+    const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
         if (!socket) return;
 
-        socket.on('chat-message', (msg: any) => {
+        const handleMessage = (msg: ChatMessage) => {
             setMessages(prev => [...prev, msg]);
             // Scroll to bottom
-            setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
-        });
+            if (scrollTimeoutRef.current !== null) {
+                clearTimeout(scrollTimeoutRef.current);
+            }
+            scrollTimeoutRef.current = setTimeout(() => {
+                scrollTimeoutRef.current = null;
+                bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+        };
+
+        socket.on('chat-message', handleMessage);
 
         return () => {
-            socket.off('chat-message');
+            socket.off('chat-message', handleMessage);
+            if (scrollTimeoutRef.current !== null) {
+                clearTimeout(scrollTimeoutRef.current);
+                scrollTimeoutRef.current = null;
+            }
         };
     }, [socket]);
 
     const sendMessage = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!newMessage.trim()) return;
+        if (!newMessage.trim() || !socket) return;
 
         socket.emit('chat-message', { roomId, message: newMessage, userName });
         setNewMessage("");
@@ -38,8 +62,8 @@ export default function Chat({ roomId, socket, userName }: ChatProps) {
     return (
         <div className="flex flex-col h-full bg-[#0c0c0e]/30">
             <div className="flex-none h-10 px-4 flex items-center border-b border-white/5 bg-[#09090b]/50">
-                <span className="text-xs font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-2">
-                    <MessageSquare className="w-3.5 h-3.5" />
+                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-2">
+                    <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
                     Room Chat
                 </span>
             </div>
@@ -57,9 +81,9 @@ export default function Chat({ roomId, socket, userName }: ChatProps) {
                             <span className={`text-[10px] font-bold ${msg.sender === userName ? 'text-indigo-400' : 'text-zinc-400'}`}>
                                 {msg.sender}
                             </span>
-                            <span className="text-[10px] text-zinc-600">{msg.timestamp}</span>
+                            <span className="text-[10px] text-zinc-600 tabular-nums">{msg.timestamp}</span>
                         </div>
-                        <div className={`px-3 py-2 rounded-xl text-sm max-w-[90%] break-words ${msg.sender === userName
+                        <div className={`px-3 py-2 rounded-xl text-sm max-w-[90%] wrap-break-word ${msg.sender === userName
                                 ? 'bg-indigo-600/20 text-indigo-100 rounded-tr-none border border-indigo-500/20'
                                 : 'bg-white/5 text-zinc-300 rounded-tl-none border border-white/5'
                             }`}>
@@ -76,15 +100,16 @@ export default function Chat({ roomId, socket, userName }: ChatProps) {
                         type="text"
                         value={newMessage}
                         onChange={(e) => setNewMessage(e.target.value)}
-                        placeholder="Type a message..."
+                        placeholder="Type a message…"
                         className="w-full bg-white/5 border border-white/10 rounded-lg pl-3 pr-10 py-2 text-xs text-white focus:outline-none focus:border-indigo-500/50 focus:bg-white/10 transition-colors"
                     />
                     <button
                         type="submit"
                         disabled={!newMessage.trim()}
-                        className="absolute right-2 top-1.5 p-1 rounded hover:bg-white/10 text-zinc-400 hover:text-white transition-colors disabled:opacity-0 disabled:pointer-events-none"
+                        aria-label="Send message"
+                        className="absolute right-2 top-1.5 p-1 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white transition-colors disabled:opacity-0 disabled:pointer-events-none"
                     >
-                        <Send className="w-3.5 h-3.5" />
+                        <Send className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                 </div>
             </form>

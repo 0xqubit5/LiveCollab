@@ -1,38 +1,79 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import CodeEditor from '../../../components/CodeEditor';
 import { useSocket } from '../../../hooks/useSocket';
-import { Terminal, Play, Share2, Users, Loader2, Code2, Monitor, Box, Sparkles, Command, Sidebar as SidebarIcon, Moon, Sun, PenTool, SquareChevronRight } from 'lucide-react';
+import { Terminal, Play, Share2, Loader2, Code2, Command, Sidebar as SidebarIcon, PenTool, X } from 'lucide-react';
 import { executeCode } from '../../../lib/piston';
 import { cn } from '../../../lib/utils';
 import Sidebar from '../../../components/Sidebar';
 import LanguageSelector from '../../../components/LanguageSelector';
 import ThemeSelector from '../../../components/ThemeSelector';
 import Chat from '../../../components/Chat';
-import Whiteboard from '../../../components/Whiteboard';
+import { useSession } from '@/lib/auth-client';
+
+const CodeEditor = dynamic(() => import('../../../components/CodeEditor'), {
+    ssr: false,
+});
+
+const Whiteboard = dynamic(() => import('../../../components/Whiteboard'), {
+    ssr: false,
+});
+
+interface RoomFile {
+    name: string;
+    language: string;
+    content: string;
+}
+
+interface RoomUser {
+    id: string;
+    name: string;
+    color?: string;
+}
+
+interface CodeChangePayload {
+    fileName: string;
+    code: string;
+}
+
+const EXT_LANGUAGE: Record<string, string> = {
+    js: 'javascript',
+    py: 'python',
+    java: 'java',
+    cpp: 'cpp',
+};
 
 export default function RoomPage() {
-    const { roomId } = useParams();
+    const { roomId: rawRoomId } = useParams();
+    const roomId = Array.isArray(rawRoomId) ? rawRoomId[0] : rawRoomId;
     const socket = useSocket();
+    const { data: session, isPending: isSessionPending } = useSession();
+    const sessionUserName = session?.user?.name || "";
+    const sessionUserImage = session?.user?.image || null;
 
     // View Mode
     const [viewMode, setViewMode] = useState<'code' | 'whiteboard'>('code');
 
     // State for File System
-    const [files, setFiles] = useState<any>({
+    const [files, setFiles] = useState<Record<string, RoomFile>>({
         "main.js": { name: "main.js", language: "javascript", content: "// Start coding here...\nconsole.log('Hello!!');" }
     });
     const [openFiles, setOpenFiles] = useState<string[]>(["main.js"]);
     const [activeFile, setActiveFile] = useState("main.js");
+    const activeFileRef = useRef(activeFile);
+    const openFilesRef = useRef(openFiles);
+    const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Identity & Chat
-    const [userName, setUserName] = useState("");
-    const [isNameSet, setIsNameSet] = useState(false);
     const [sidebarTab, setSidebarTab] = useState<'files' | 'chat'>('files');
-    const [users, setUsers] = useState<any[]>([]);
+    const [users, setUsers] = useState<RoomUser[]>([]);
+    const currentUser = users.find((u) => u.id === socket?.id);
+    const userName = currentUser?.name || sessionUserName || "Guest";
 
     const [output, setOutput] = useState("");
     const [isRunning, setIsRunning] = useState(false);
@@ -40,84 +81,100 @@ export default function RoomPage() {
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [showToast, setShowToast] = useState(false);
 
+    useEffect(() => {
+        activeFileRef.current = activeFile;
+    }, [activeFile]);
+
+    useEffect(() => {
+        openFilesRef.current = openFiles;
+    }, [openFiles]);
+
+    useEffect(() => {
+        return () => {
+            if (copyTimeoutRef.current !== null) {
+                clearTimeout(copyTimeoutRef.current);
+                copyTimeoutRef.current = null;
+            }
+        };
+    }, []);
+
     // Initial file sync and socket listeners
     useEffect(() => {
-        if (!socket || !roomId || !isNameSet) return;
+        if (!socket || !roomId || isSessionPending) return;
 
-        // Join with Name
-        socket.emit('join-room', { roomId, userName });
+        // Join room using authenticated Better Auth display name when signed in
+        socket.emit('join-room', { roomId, userName: sessionUserName });
 
-        socket.on('sync-files', (serverFiles: any) => {
+        const handleSyncFiles = (serverFiles: Record<string, RoomFile>) => {
             if (serverFiles && Object.keys(serverFiles).length > 0) {
                 setFiles(serverFiles);
-                if (!serverFiles[activeFile]) {
+                if (!Object.hasOwn(serverFiles, activeFileRef.current)) {
                     const firstFile = Object.keys(serverFiles)[0];
                     setActiveFile(firstFile);
-                    if (!openFiles.includes(firstFile)) {
-                        setOpenFiles(prev => [...prev, activeFile]);
-                    }
+                    setOpenFiles((prev) => (prev.includes(firstFile) ? prev : [...prev, firstFile]));
                 }
             }
-        });
+        };
 
-        socket.on('active-users', (roomUsers: any[]) => {
+        const handleActiveUsers = (roomUsers: RoomUser[]) => {
             setUsers(roomUsers);
-        });
+        };
 
-        socket.on('file-created', (newFile: any) => {
-            setFiles((prev: any) => ({ ...prev, [newFile.name]: newFile }));
-        });
+        const handleFileCreated = (newFile: RoomFile) => {
+            setFiles((prev) => ({ ...prev, [newFile.name]: newFile }));
+        };
 
-        socket.on('file-deleted', (fileName: string) => {
-            setFiles((prev: any) => {
+        const handleFileDeleted = (fileName: string) => {
+            setFiles((prev) => {
                 const newFiles = { ...prev };
                 delete newFiles[fileName];
                 return newFiles;
             });
-            setOpenFiles(prev => prev.filter(f => f !== fileName));
+            setOpenFiles((prev) => prev.filter((f) => f !== fileName));
 
-            if (activeFile === fileName) {
-                setActiveFile(prevActive => {
-                    const remaining = openFiles.filter(f => f !== fileName);
-                    return remaining.length > 0 ? remaining[remaining.length - 1] : "main.js";
-                });
+            if (activeFileRef.current === fileName) {
+                const remaining = openFilesRef.current.filter((f) => f !== fileName);
+                setActiveFile(remaining.length > 0 ? remaining[remaining.length - 1] : "main.js");
             }
-        });
+        };
 
-        socket.on('code-change', ({ fileName, code }: any) => {
-            setFiles((prev: any) => {
+        const handleRemoteCodeChange = ({ fileName, code }: CodeChangePayload) => {
+            setFiles((prev) => {
                 if (!prev[fileName]) return prev;
                 return {
                     ...prev,
                     [fileName]: { ...prev[fileName], content: code }
                 };
             });
-        });
+        };
+
+        socket.on('sync-files', handleSyncFiles);
+        socket.on('active-users', handleActiveUsers);
+        socket.on('file-created', handleFileCreated);
+        socket.on('file-deleted', handleFileDeleted);
+        socket.on('code-change', handleRemoteCodeChange);
 
         return () => {
-            socket.off('sync-files');
-            socket.off('active-users');
-            socket.off('file-created');
-            socket.off('file-deleted');
-            socket.off('code-change');
+            socket.off('sync-files', handleSyncFiles);
+            socket.off('active-users', handleActiveUsers);
+            socket.off('file-created', handleFileCreated);
+            socket.off('file-deleted', handleFileDeleted);
+            socket.off('code-change', handleRemoteCodeChange);
         };
-    }, [socket, roomId, isNameSet]);
-
-    const handleNameSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (userName.trim()) {
-            setIsNameSet(true);
-        }
-    };
+    }, [socket, roomId, isSessionPending, sessionUserName]);
 
     const handleCodeChange = (newCode: string | undefined) => {
+        if (!activeFile) return;
         const val = newCode || "";
-        setFiles((prev: any) => ({
-            ...prev,
-            [activeFile]: { ...prev[activeFile], content: val }
-        }));
+        setFiles((prev) => {
+            if (!prev[activeFile]) return prev;
+            return {
+                ...prev,
+                [activeFile]: { ...prev[activeFile], content: val }
+            };
+        });
 
-        if (socket) {
+        if (socket && roomId) {
             socket.emit('code-change', { roomId, fileName: activeFile, code: val });
         }
     };
@@ -132,25 +189,27 @@ export default function RoomPage() {
 
     const handleCreateFile = (name: string) => {
         if (files[name]) return;
-        const lang = name.endsWith('.js') ? 'javascript' :
-            name.endsWith('.py') ? 'python' :
-                name.endsWith('.java') ? 'java' :
-                    name.endsWith('.cpp') ? 'cpp' : 'javascript';
+        const ext = name.split('.').pop()?.toLowerCase() ?? '';
+        const lang = Object.hasOwn(EXT_LANGUAGE, ext) ? EXT_LANGUAGE[ext] : 'javascript';
 
-        const newFile = { name, language: lang, content: "" };
-        setFiles((prev: any) => ({ ...prev, [name]: newFile }));
+        const newFile: RoomFile = { name, language: lang, content: "" };
+        setFiles((prev) => ({ ...prev, [name]: newFile }));
 
         if (!openFiles.includes(name)) {
             setOpenFiles(prev => [...prev, name]);
         }
         setActiveFile(name);
 
-        socket?.emit('create-file', { roomId, fileName: name, language: lang });
+        if (roomId) {
+            socket?.emit('create-file', { roomId, fileName: name, language: lang });
+        }
     };
 
     const handleDeleteFile = (name: string) => {
         if (name === 'main.js') return;
-        socket?.emit('delete-file', { roomId, fileName: name });
+        if (roomId) {
+            socket?.emit('delete-file', { roomId, fileName: name });
+        }
     };
 
     const handleCloseFile = (e: React.MouseEvent, name: string) => {
@@ -173,95 +232,80 @@ export default function RoomPage() {
     const runCode = async () => {
         if (!activeFile) return;
         setIsRunning(true);
-        setOutput(`running ${activeFile}...\n`);
+        setOutput(`running ${activeFile}…\n`);
         try {
-            const { run: result } = await executeCode(activeLanguage, activeContent);
-            setOutput(result.output || "No output returned.");
-        } catch (error) {
+            const result = await executeCode(activeLanguage, activeContent);
+            const run = result?.run;
+            if (!run) {
+                setOutput("Error executing code. Please try again.");
+                return;
+            }
+            setOutput(run.output || run.stderr || "No output returned.");
+        } catch {
             setOutput("Error executing code. Please try again.");
         } finally {
             setIsRunning(false);
         }
     };
 
-    const copyRoomId = () => {
-        navigator.clipboard.writeText(window.location.href);
-        setShowToast(true);
-        setTimeout(() => setShowToast(false), 2000);
+    const copyRoomId = async () => {
+        try {
+            await navigator.clipboard.writeText(window.location.href);
+            setShowToast(true);
+            if (copyTimeoutRef.current !== null) {
+                clearTimeout(copyTimeoutRef.current);
+            }
+            copyTimeoutRef.current = setTimeout(() => {
+                copyTimeoutRef.current = null;
+                setShowToast(false);
+            }, 2000);
+        } catch (err) {
+            console.error("Failed to copy room link:", err);
+        }
     };
 
     const handleSetLanguage = (vid: string) => {
-        setFiles((prev: any) => ({
-            ...prev,
-            [activeFile]: { ...prev[activeFile], language: vid }
-        }));
+        if (!activeFile) return;
+        setFiles((prev) => {
+            if (!prev[activeFile]) return prev;
+            return {
+                ...prev,
+                [activeFile]: { ...prev[activeFile], language: vid }
+            };
+        });
     };
-
-    if (!isNameSet) {
-        return (
-            <div className="h-screen w-full bg-zinc-950 flex items-center justify-center relative overflow-hidden">
-                <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03] mix-blend-overlay"></div>
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-indigo-600/20 rounded-full blur-[100px] animate-pulse"></div>
-
-                <motion.form
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    onSubmit={handleNameSubmit}
-                    className="relative z-10 bg-zinc-900 border border-white/10 p-8 rounded-2xl shadow-2xl w-full max-w-md"
-                >
-                    <div className="flex justify-center mb-6">
-                        <div className="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                            <Users className="w-6 h-6 text-white" />
-                        </div>
-                    </div>
-                    <h2 className="text-2xl font-bold text-center mb-2">Join Room</h2>
-                    <p className="text-zinc-400 text-center mb-8 text-sm">Enter your name to start collaborating</p>
-
-                    <div className="space-y-4">
-                        <input
-                            autoFocus
-                            type="text"
-                            placeholder="Your Name (e.g. Alex)"
-                            value={userName}
-                            onChange={(e) => setUserName(e.target.value)}
-                            className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
-                        />
-                        <button
-                            type="submit"
-                            disabled={!userName.trim()}
-                            className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl transition-all disabled:opacity-50 disabled:pointer-events-none shadow-lg shadow-indigo-500/20"
-                        >
-                            Join Now
-                        </button>
-                    </div>
-                </motion.form>
-            </div>
-        );
-    }
 
     return (
         <div className="flex flex-col h-screen bg-[#030304] text-zinc-100 font-sans overflow-hidden selection:bg-indigo-500/30">
             {/* Atmosphere */}
             <div className="fixed inset-0 pointer-events-none z-0">
-                <div className="absolute top-[-20%] left-[20%] w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-[120px]" />
-                <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03] mix-blend-overlay"></div>
+                <div className="absolute top-[-20%] left-[20%] w-125 h-125 bg-indigo-500/10 rounded-full blur-[120px]" />
             </div>
 
             {/* Navbar */}
-            <header className="flex-none h-14 px-4 flex items-center justify-between border-b border-white/[0.08] bg-black/40 backdrop-blur-xl sticky top-0 z-50">
+            <header className="flex-none h-14 px-4 flex items-center justify-between border-b border-white/8 bg-black/40 backdrop-blur-xl sticky top-0 z-50">
                 <div className="flex items-center gap-4">
-                    <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition-colors">
-                        <SidebarIcon className="w-5 h-5" />
+                    <button
+                        type="button"
+                        onClick={() => setSidebarOpen(!sidebarOpen)}
+                        aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+                        className="p-2 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition-colors"
+                    >
+                        <SidebarIcon className="w-5 h-5" aria-hidden="true" />
                     </button>
-                    <a href="/" className="flex items-center gap-0">
+                    <Link href="/" className="flex items-center gap-0">
                         <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
-                            <img
+                            <Image
                             src="/Livecollab.svg"
                             alt="LiveCollab logo"
-                            className="relative z-8 h-6 w-6 object-contain"
+                            width={24}
+                            height={24}
+                            preload
+                            unoptimized
+                            className="relative z-10 h-6 w-6 object-contain"
                             />
                         </div>
-                    <span className="font-bold text-sm items-center justify-center text-white -ml-2">LiveCollab</span></a>
+                    <span className="font-bold text-sm tracking-tight text-white -ml-2">LiveCollab</span></Link>
 
                     <div className="h-6 w-px bg-white/10 mx-2 hidden md:block" />
 
@@ -274,7 +318,7 @@ export default function RoomPage() {
                                 viewMode === 'code' ? "bg-indigo-600 text-white shadow" : "text-zinc-400 hover:text-zinc-200"
                             )}
                         >
-                            <Code2 className="w-3.5 h-3.5" />
+                            <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
                             Code
                         </button>
                         <button
@@ -284,7 +328,7 @@ export default function RoomPage() {
                                 viewMode === 'whiteboard' ? "bg-indigo-600 text-white shadow" : "text-zinc-400 hover:text-zinc-200"
                             )}
                         >
-                            <PenTool className="w-3.5 h-3.5" />
+                            <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
                             Board
                         </button>
                     </div>
@@ -297,21 +341,33 @@ export default function RoomPage() {
                     <div className="h-6 w-px bg-white/10 mx-2"></div>
 
                     <motion.button onClick={copyRoomId} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium border border-white/5 transition-all text-zinc-400 hover:text-white">
-                        <Share2 className="w-3.5 h-3.5" />
+                        <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
                         Share
                     </motion.button>
 
                     <motion.button onClick={runCode} disabled={isRunning} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="relative group overflow-hidden px-5 py-1.5 rounded-lg">
-                        <div className="absolute inset-0 bg-gradient-to-r from-indigo-600 to-purple-600 group-hover:opacity-90 transition-opacity"></div>
+                        <div className="absolute inset-0 bg-linear-to-r from-indigo-600 to-purple-600 group-hover:opacity-90 transition-opacity"></div>
                         <div className="relative flex items-center gap-2 text-white text-xs font-bold tracking-wide">
-                            {isRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                            {isRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />}
                             Run
                         </div>
                     </motion.button>
 
-                    <div className="w-8 h-8 rounded-full bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-xs font-bold text-indigo-400">
-                        {userName[0] ? userName[0].toUpperCase() : '?'}
-                    </div>
+                    {sessionUserImage ? (
+                        <Image
+                            src={sessionUserImage}
+                            alt={userName}
+                            width={32}
+                            height={32}
+                            unoptimized
+                            referrerPolicy="no-referrer"
+                            className="w-8 h-8 rounded-full border border-indigo-500/30 object-cover"
+                        />
+                    ) : (
+                        <div className="w-8 h-8 rounded-full bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-xs font-bold text-indigo-400">
+                            {userName[0] ? userName[0].toUpperCase() : '?'}
+                        </div>
+                    )}
                 </div>
             </header>
 
@@ -331,7 +387,7 @@ export default function RoomPage() {
                                 onTabChange={setSidebarTab}
                                 users={users}
                             >
-                                <Chat roomId={roomId as string} socket={socket} userName={userName} />
+                                <Chat roomId={roomId ?? ""} socket={socket} userName={userName} />
                             </Sidebar>
                         </motion.div>
                     )}
@@ -350,7 +406,7 @@ export default function RoomPage() {
                                                 key={fileName}
                                                 onClick={() => setActiveFile(fileName)}
                                                 className={cn(
-                                                    "flex items-center gap-2 px-3 py-1.5 rounded-t-lg border-t border-l border-r text-xs font-medium min-w-[120px] cursor-pointer transition-colors max-w-[200px] group relative select-none",
+                                                    "flex items-center gap-2 px-3 py-1.5 rounded-t-lg border-t border-l border-r text-xs font-medium min-w-30 cursor-pointer transition-colors max-w-50 group relative select-none",
                                                     activeFile === fileName
                                                         ? "bg-[#1e1e1e] border-white/10 text-white"
                                                         : "bg-transparent border-transparent text-zinc-500 hover:bg-white/5"
@@ -360,12 +416,14 @@ export default function RoomPage() {
                                                     {fileName.endsWith('js') ? 'JS' : fileName.endsWith('py') ? 'PY' : '#'}
                                                 </span>
                                                 <span className="truncate flex-1">{fileName}</span>
-                                                <span
+                                                <button
+                                                    type="button"
                                                     onClick={(e) => handleCloseFile(e, fileName)}
+                                                    aria-label={`Close ${fileName}`}
                                                     className="opacity-0 group-hover:opacity-100 hover:bg-white/10 rounded-sm p-0.5 transition-all text-zinc-400 hover:text-white"
                                                 >
-                                                    ×
-                                                </span>
+                                                    <X className="w-3 h-3" aria-hidden="true" />
+                                                </button>
                                             </div>
                                         ))}
                                     </div>
@@ -378,9 +436,7 @@ export default function RoomPage() {
                                                 language={activeLanguage}
                                                 theme={theme}
                                                 socket={socket}
-                                                roomId={roomId as string}
-                                                userName={userName}
-                                                userColor={users.find(u => u.id === socket?.id)?.color}
+                                                roomId={roomId ?? ""}
                                             />
                                         ) : (
                                             <div className="flex items-center justify-center h-full text-zinc-500 text-sm">
@@ -391,16 +447,16 @@ export default function RoomPage() {
                                 </div>
 
                                 {/* Terminal Area */}
-                                <div className="w-1/3 min-w-[300px] flex flex-col border-l border-white/5 bg-[#09090b]">
+                                <div className="w-1/3 min-w-75 flex flex-col border-l border-white/5 bg-[#09090b]">
                                     <div className="flex-none h-9 flex items-center px-4 border-b border-white/5 bg-[#09090b] justify-between">
                                         <div className="flex items-center gap-2 text-zinc-400">
-                                            <Terminal className="w-3.5 h-3.5" />
+                                            <Terminal className="w-3.5 h-3.5" aria-hidden="true" />
                                             <span className="text-[10px] font-bold tracking-widest uppercase">Terminal</span>
                                         </div>
                                         {output && (
                                             <button
                                                 onClick={() => setOutput("")}
-                                                className="text-[10px] text-zinc-600 hover:text-zinc-400 uppercase tracking-wider"
+                                                className="text-[10px] text-zinc-600 hover:text-zinc-400 uppercase tracking-widest"
                                             >
                                                 Clear
                                             </button>
@@ -418,9 +474,9 @@ export default function RoomPage() {
                                         ) : (
                                             <div className="h-full flex flex-col items-center justify-center text-zinc-700 space-y-3">
                                                 <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center">
-                                                    <Command className="w-6 h-6 opacity-50" />
+                                                    <Command className="w-6 h-6 opacity-50" aria-hidden="true" />
                                                 </div>
-                                                <p className="text-sm">Ready to compile...</p>
+                                                <p className="text-sm">Ready to compile…</p>
                                             </div>
                                         )}
                                     </div>
@@ -429,7 +485,7 @@ export default function RoomPage() {
                         ) : (
                             // Whiteboard Mode
                             <div className="flex-1 relative bg-[#1e1e1e]">
-                                <Whiteboard roomId={roomId as string} socket={socket} />
+                                <Whiteboard roomId={roomId ?? ""} socket={socket} />
                             </div>
                         )}
                     </div>
@@ -440,10 +496,10 @@ export default function RoomPage() {
             <div className="flex-none h-6 bg-[#007acc] flex items-center justify-between px-3 text-[10px] text-white">
                 <div className="flex items-center gap-3">
                     <div className="flex items-center gap-1">
-                        <Share2 className="w-3 h-3" />
+                        <Share2 className="w-3 h-3" aria-hidden="true" />
                         <span>{activeFile || 'No file'}</span>
                     </div>
-                    <span>{users.length} users active</span>
+                    <span className="tabular-nums">{users.length} users active</span>
                 </div>
                 <div className="flex items-center gap-2">
                     <span>UTF-8</span>

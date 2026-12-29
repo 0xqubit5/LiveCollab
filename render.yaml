@@ -1,0 +1,40 @@
+# Render Blueprint for LiveCollab (Web Service with persistent Socket.IO WebSockets).
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: livecollab
+    runtime: node
+    plan: free
+    # --include=dev is required because NODE_ENV=production would otherwise skip
+    # build-time devDependencies (Tailwind CSS, PostCSS, TypeScript, etc.).
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      # External PostgreSQL connection string (Neon, Supabase, Railway, or Render Postgres).
+      # Required in production unless DB_PROVIDER=sqlite is set explicitly.
+      - key: DATABASE_URL
+        sync: false
+      # Set to "true" if your PostgreSQL provider requires TLS without sslmode in the URL.
+      - key: DATABASE_SSL
+        sync: false
+      # Optional: auth auto-falls back to RENDER_EXTERNAL_URL if unset.
+      - key: BETTER_AUTH_URL
+        sync: false
+      # Optional comma-separated extra trusted origins (e.g. your Railway or custom domain).
+      - key: TRUSTED_ORIGINS
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

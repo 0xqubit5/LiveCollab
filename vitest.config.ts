@@ -1,0 +1,18 @@
+import { fileURLToPath, URL } from "node:url";
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
+  test: {
+    environment: "jsdom",
+    pool: "vmThreads",
+    setupFiles: ["./vitest.setup.ts"],
+    clearMocks: true,
+  },
+});
