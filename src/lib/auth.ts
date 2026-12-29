@@ -38,10 +38,12 @@ export const auth = betterAuth({
     requireEmailVerification: false,
     sendResetPassword: async ({ user, url }) => {
       // Email provider is mocked for development. Replace with Resend/SMTP in production.
-      console.log(
-        `\n[Better Auth] Password reset requested for ${user.email}\n` +
-          `[Better Auth] Reset link: ${url}\n`
-      );
+      if (process.env.NODE_ENV !== "production") {
+        console.log(
+          `\n[Better Auth] Password reset requested for ${user.email}\n` +
+            `[Better Auth] Reset link: ${url}\n`
+        );
+      }
     },
   },
   socialProviders: {
@@ -83,5 +85,3 @@ export const auth = betterAuth({
     nextCookies(),
   ],
 });
-
-export type Session = typeof auth.$Infer.Session;

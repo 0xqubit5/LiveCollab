@@ -12,7 +12,6 @@ export const {
   signUp,
   signOut,
   useSession,
-  getSession,
   requestPasswordReset,
   resetPassword,
 } = authClient;

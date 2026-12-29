@@ -12,12 +12,18 @@ function createPool(): Pool {
     );
   }
 
-  return new Pool({
+  const pool = new Pool({
     connectionString,
     max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
   });
+
+  pool.on("error", (err) => {
+    console.error("Unexpected PostgreSQL pool error:", err);
+  });
+
+  return pool;
 }
 
 export function getDbPool(): Pool {
@@ -25,4 +31,12 @@ export function getDbPool(): Pool {
     globalForPg.liveCollabPgPool = createPool();
   }
   return globalForPg.liveCollabPgPool;
+}
+
+export async function closeDbPool(): Promise<void> {
+  const pool = globalForPg.liveCollabPgPool;
+  if (pool) {
+    globalForPg.liveCollabPgPool = undefined;
+    await pool.end();
+  }
 }
