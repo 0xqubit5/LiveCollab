@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { nanoid } from "nanoid";
 import { AnimatePresence, motion } from "framer-motion";
@@ -20,6 +20,14 @@ export default function StartNowScreen({ isOpen, onClose }: StartNowScreenProps)
   const [error, setError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
+  const handleClose = useCallback(() => {
+    setView("options");
+    setRoomCode("");
+    setError(null);
+    setIsCreating(false);
+    onClose();
+  }, [onClose]);
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -28,7 +36,7 @@ export default function StartNowScreen({ isOpen, onClose }: StartNowScreenProps)
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        onClose();
+        handleClose();
       }
     };
 
@@ -37,21 +45,13 @@ export default function StartNowScreen({ isOpen, onClose }: StartNowScreenProps)
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, onClose]);
-
-  const handleClose = () => {
-    setView("options");
-    setRoomCode("");
-    setError(null);
-    setIsCreating(false);
-    onClose();
-  };
+  }, [isOpen, handleClose]);
 
   const handleCreateRoom = () => {
     if (isCreating) return;
     setIsCreating(true);
     const id = nanoid(10);
-    router.push(`/room/${id}`);
+    router.push(`/room/${encodeURIComponent(id)}`);
   };
 
   const handleJoinRoom = (e: React.FormEvent<HTMLFormElement>) => {
@@ -74,7 +74,7 @@ export default function StartNowScreen({ isOpen, onClose }: StartNowScreenProps)
       return;
     }
 
-    router.push(`/room/${id}`);
+    router.push(`/room/${encodeURIComponent(id)}`);
   };
 
   return (

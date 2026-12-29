@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, Check, Sparkles } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -21,12 +21,28 @@ export default function LanguageSelector({ language, setLanguage }: LanguageSele
     const [isOpen, setIsOpen] = useState(false);
     const currentLang = languages.find(l => l.id === language) || languages[0];
 
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setIsOpen(false);
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [isOpen]);
+
     return (
         <div className="relative">
             <motion.button
+                type="button"
+                aria-expanded={isOpen}
+                aria-haspopup="listbox"
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.85 }}
-                onClick={() => setIsOpen(!isOpen)}
+                onClick={() => setIsOpen((prev) => !prev)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 transition-colors group"
             >
                 <div className={cn("w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold border", currentLang.bg, currentLang.color)}>
@@ -49,7 +65,7 @@ export default function LanguageSelector({ language, setLanguage }: LanguageSele
                             initial={{ opacity: 0, y: 10, scale: 0.95 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                            className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-white/10 bg-[#09090b] shadow-2xl overflow-hidden z-50 backdrop-blur-xl"
+                            className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-white/10 bg-[#09090b] shadow-2xl overflow-hidden z-50"
                         >
                             <div className="p-1">
                                 <div className="px-2 py-1.5 text-[10px] font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-2">
@@ -59,6 +75,7 @@ export default function LanguageSelector({ language, setLanguage }: LanguageSele
                                 {languages.map((lang) => (
                                     <button
                                         key={lang.id}
+                                        type="button"
                                         onClick={() => {
                                             setLanguage(lang.id);
                                             setIsOpen(false);

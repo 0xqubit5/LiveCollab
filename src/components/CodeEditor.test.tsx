@@ -47,6 +47,9 @@ function createMonacoMocks() {
   let cursorListener: CursorHandler | null = null;
   let selectionListener: SelectionHandler | null = null;
 
+  const cursorDisposable = { dispose: vi.fn() };
+  const selectionDisposable = { dispose: vi.fn() };
+
   const editor = {
     updateOptions: vi.fn(),
     deltaDecorations: vi.fn((_old: string[], next: unknown[]) =>
@@ -54,9 +57,11 @@ function createMonacoMocks() {
     ),
     onDidChangeCursorPosition: vi.fn((cb: CursorHandler) => {
       cursorListener = cb;
+      return cursorDisposable;
     }),
     onDidChangeCursorSelection: vi.fn((cb: SelectionHandler) => {
       selectionListener = cb;
+      return selectionDisposable;
     }),
   };
 
@@ -80,6 +85,8 @@ function createMonacoMocks() {
   return {
     editor,
     monaco,
+    cursorDisposable,
+    selectionDisposable,
     emitLocalCursor: (lineNumber: number, column: number) =>
       cursorListener?.({ position: { lineNumber, column } }),
     emitLocalSelection: (
@@ -100,6 +107,11 @@ function createSocketMock() {
     emit: vi.fn(),
     on: vi.fn((event: string, handler: SocketHandler) => {
       handlers.set(event, handler);
+    }),
+    off: vi.fn((event: string, handler: SocketHandler) => {
+      if (handlers.get(event) === handler) {
+        handlers.delete(event);
+      }
     }),
     trigger: (event: string, payload: unknown) => {
       handlers.get(event)?.(payload);
@@ -334,5 +346,92 @@ describe("CodeEditor", () => {
         },
       },
     ]);
+  });
+
+  it("uses userName from selection-change payload when provided", () => {
+    const socket = createSocketMock();
+    const { editor, monaco } = createMonacoMocks();
+
+    render(<CodeEditor value="" socket={socket} roomId="room-1" />);
+    latestEditorProps?.onMount?.(editor as never, monaco as never);
+
+    socket.trigger("selection-change", {
+      userId: "u3",
+      userName: "Bob",
+      userColor: "#ef4444",
+      selection: {
+        startLineNumber: 1,
+        startColumn: 1,
+        endLineNumber: 1,
+        endColumn: 5,
+      },
+    });
+
+    const styleEl = document.getElementById("cursor-style-u3");
+    expect(styleEl?.textContent).toContain('content: "Bob";');
+    expect(styleEl?.textContent).toContain("border-left: 2px solid #ef4444;");
+  });
+
+  it("sanitizes injected cursor identifiers, colors, and names", () => {
+    const socket = createSocketMock();
+    const { editor, monaco } = createMonacoMocks();
+
+    render(<CodeEditor value="" socket={socket} roomId="room-1" />);
+    latestEditorProps?.onMount?.(editor as never, monaco as never);
+
+    socket.trigger("cursor-move", {
+      userId: "u;bad}id",
+      userName: 'Eve"\\\nHack',
+      userColor: "red;background:url(x)",
+      position: { lineNumber: 1, column: 1 },
+    });
+
+    const styleEl = document.getElementById("cursor-style-ubadid");
+    expect(styleEl).not.toBeNull();
+    expect(styleEl?.textContent).toContain(".remote-cursor-ubadid");
+    expect(styleEl?.textContent).toContain("border-left: 2px solid #10b981;");
+    expect(styleEl?.textContent).toContain("rgba(16, 185, 129, 0.3)");
+    expect(styleEl?.textContent).toContain('content: "Eve\\"\\\\ Hack";');
+    expect(styleEl?.textContent).not.toContain("url(x)");
+  });
+
+  it("cleans up disposables, socket listeners, injected styles, and pending font remeasure on unmount", async () => {
+    document.documentElement.style.setProperty("--font-geist-mono", "Geist Mono");
+    let resolveFonts!: () => void;
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: {
+        ready: new Promise<void>((resolve) => {
+          resolveFonts = resolve;
+        }),
+      },
+    });
+
+    const socket = createSocketMock();
+    const { editor, monaco, cursorDisposable, selectionDisposable } = createMonacoMocks();
+
+    const { unmount } = render(<CodeEditor value="" socket={socket} roomId="room-1" />);
+    latestEditorProps?.onMount?.(editor as never, monaco as never);
+
+    socket.trigger("cursor-move", {
+      userId: "u9",
+      userName: "Dana",
+      userColor: "#3b82f6",
+      position: { lineNumber: 2, column: 3 },
+    });
+    expect(document.getElementById("cursor-style-u9")).not.toBeNull();
+
+    unmount();
+
+    expect(cursorDisposable.dispose).toHaveBeenCalledTimes(1);
+    expect(selectionDisposable.dispose).toHaveBeenCalledTimes(1);
+    expect(socket.off).toHaveBeenCalledWith("cursor-move", expect.any(Function));
+    expect(socket.off).toHaveBeenCalledWith("selection-change", expect.any(Function));
+    expect(document.getElementById("cursor-style-u9")).toBeNull();
+
+    resolveFonts();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(monaco.editor.remeasureFonts).not.toHaveBeenCalled();
   });
 });

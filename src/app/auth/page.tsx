@@ -5,9 +5,33 @@ import { auth, configuredSocialProviders } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function getSafeCallbackUrl(value: string | string[] | undefined): string {
   const candidate = Array.isArray(value) ? value[0] : value;
-  if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//")) {
+  if (
+    !candidate ||
+    !candidate.startsWith("/") ||
+    candidate.startsWith("//") ||
+    candidate.includes("\\") ||
+    hasControlChar(candidate)
+  ) {
+    return "/";
+  }
+  try {
+    const resolved = new URL(candidate, "http://localhost");
+    if (resolved.origin !== "http://localhost") {
+      return "/";
+    }
+  } catch {
     return "/";
   }
   return candidate;

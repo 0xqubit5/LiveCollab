@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -19,9 +20,26 @@ import {
 } from 'lucide-react';
 
 import { cn } from '../lib/utils';
-import StartNowScreen from '../components/StartNowScreen';
 import UserMenu from '../components/auth/UserMenu';
 import ThemeToggle from '../components/ThemeToggle';
+
+const StartNowScreen = dynamic(() => import('../components/StartNowScreen'), {
+  ssr: false,
+});
+
+const fadeInUp = {
+  initial: { opacity: 0, y: 20 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.6 },
+};
+
+const staggerContainer = {
+  animate: {
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+};
 
 interface FeatureItem {
   icon: LucideIcon;
@@ -132,26 +150,13 @@ function FeatureCard({
 
 export default function Home() {
   const [isStartOpen, setIsStartOpen] = useState(false);
+  const [hasOpenedStart, setHasOpenedStart] = useState(false);
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
   const [activeFeature, setActiveFeature] = useState<number | null>(null);
 
-  const handleStartNow = () => {
-    setIsStartOpen(true);
-  };
-
-  const fadeInUp = {
-    initial: { opacity: 0, y: 20 },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.6 }
-  };
-
-  const staggerContainer = {
-    animate: {
-      transition: {
-        staggerChildren: 0.1
-      }
-    }
-  };
+  const handleCloseStart = useCallback(() => {
+    setIsStartOpen(false);
+  }, []);
 
   return (
     <div className="flex flex-col min-h-screen bg-[#050505] text-zinc-100 light:bg-[#f6efe2] light:text-[#2b1d14] font-sans selection:bg-indigo-500/30 light:selection:bg-[#6f4528]/20 overflow-x-hidden">
@@ -228,7 +233,10 @@ export default function Home() {
             <motion.div variants={fadeInUp} className="flex items-center justify-center w-full max-w-md mx-auto mb-20">
               <button
                 type="button"
-                onClick={handleStartNow}
+                onClick={() => {
+                  setHasOpenedStart(true);
+                  setIsStartOpen(true);
+                }}
                 className="group relative w-full sm:w-auto h-12 px-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white light:bg-[#6f4528] light:hover:bg-[#56331c] light:text-[#fbf6ec] font-bold text-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span className="flex items-center gap-2">
@@ -374,7 +382,7 @@ export default function Home() {
                     <div className="flex items-center gap-4 mb-6">
                       <div className="w-12 h-12 rounded-full bg-indigo-500 light:bg-[#6f4528] flex items-center justify-center text-white light:text-[#fbf6ec] font-bold text-xl">D</div>
                       <div className="flex-1 h-2 bg-zinc-800 light:bg-[#e3d3bc] rounded-full overflow-hidden">
-                        <div className="h-full w-full bg-indigo-500 light:bg-[#6f4528] animate-progress origin-left"></div>
+                        <div className="h-full w-full bg-indigo-500 light:bg-[#6f4528] origin-left"></div>
                       </div>
                       <div className="w-12 h-12 rounded-full bg-purple-500 light:bg-[#8c5a35] flex items-center justify-center text-white light:text-[#fbf6ec] font-bold text-xl">S</div>
                     </div>
@@ -511,10 +519,12 @@ export default function Home() {
 
       </main>
 
-      <StartNowScreen
-        isOpen={isStartOpen}
-        onClose={() => setIsStartOpen(false)}
-      />
+      {hasOpenedStart && (
+        <StartNowScreen
+          isOpen={isStartOpen}
+          onClose={handleCloseStart}
+        />
+      )}
     </div>
   );
 }
