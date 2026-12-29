@@ -379,46 +379,6 @@ export default function AuthCard({
           <p className="mt-1.5 text-sm text-zinc-400">{copy.subtitle}</p>
         </div>
 
-        {/* Mode Switcher / Back link */}
-        {isForgot ? (
-          <button
-            type="button"
-            onClick={() => switchMode("sign-in")}
-            disabled={anyBusy}
-            className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Back to sign in
-          </button>
-        ) : (
-          <div
-            className="mb-6 grid grid-cols-2 rounded-xl border border-white/10 bg-black/40 p-1"
-            role="tablist"
-            aria-label="Authentication mode"
-          >
-            {AUTH_TABS.map((tab) => {
-              const active = mode === tab.mode;
-              return (
-                <button
-                  key={tab.mode}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => switchMode(tab.mode)}
-                  disabled={anyBusy}
-                  className={`rounded-lg py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${
-                    active
-                      ? "bg-indigo-600 text-white shadow-sm shadow-indigo-900/40"
-                      : "text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         {/* OAuth Section */}
         {isSignIn && (
           <>
