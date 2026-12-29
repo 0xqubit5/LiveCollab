@@ -15,7 +15,7 @@ describe("ThemeToggle", () => {
     vi.restoreAllMocks();
   });
 
-  it("exposes dark mode accessible label, pressed state, and text", () => {
+  it("exposes dark mode accessible label and pressed state without text", () => {
     mockedUseTheme.mockReturnValue({ theme: "dark", toggleTheme: vi.fn() });
 
     render(<ThemeToggle />);
@@ -23,10 +23,10 @@ describe("ThemeToggle", () => {
     const button = screen.getByRole("button", { name: "Switch to day mode" });
     expect(button).toHaveAttribute("aria-pressed", "false");
     expect(button).toHaveAttribute("title", "Switch to Day");
-    expect(button).toHaveTextContent("Night");
+    expect(button).toHaveTextContent("");
   });
 
-  it("exposes light mode accessible label, pressed state, and text", () => {
+  it("exposes light mode accessible label and pressed state without text", () => {
     mockedUseTheme.mockReturnValue({ theme: "light", toggleTheme: vi.fn() });
 
     render(<ThemeToggle />);
@@ -34,7 +34,7 @@ describe("ThemeToggle", () => {
     const button = screen.getByRole("button", { name: "Switch to night mode" });
     expect(button).toHaveAttribute("aria-pressed", "true");
     expect(button).toHaveAttribute("title", "Switch to Night");
-    expect(button).toHaveTextContent("Day");
+    expect(button).toHaveTextContent("");
   });
 
   it("calls toggleTheme with the button center coordinates when clicked", async () => {

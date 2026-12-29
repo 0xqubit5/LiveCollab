@@ -65,35 +65,30 @@ const sortTreeKeys = (nodes: Record<string, FileTreeNode>) =>
         return a.localeCompare(b);
     });
 
-// Helper to get icon based on extension
+const FILE_BADGES: Record<string, { label: string; color: string }> = {
+    js: { label: 'JS', color: 'text-yellow-400' },
+    jsx: { label: 'JS', color: 'text-yellow-400' },
+    ts: { label: 'TS', color: 'text-blue-400' },
+    tsx: { label: 'TS', color: 'text-blue-400' },
+    py: { label: 'PY', color: 'text-blue-300' },
+    java: { label: 'J', color: 'text-red-500' },
+    cpp: { label: 'C++', color: 'text-green-500' },
+    c: { label: 'C', color: 'text-purple-400' },
+    html: { label: '<>', color: 'text-orange-400' },
+    css: { label: '#', color: 'text-blue-300' },
+};
+
 const getFileIcon = (fileName: string) => {
-    const ext = fileName.split('.').pop()?.toLowerCase();
-    switch (ext) {
-        case 'js':
-        case 'jsx':
-            return <span className="text-yellow-400 font-bold text-[10px] w-5 shrink-0 text-center">JS</span>;
-        case 'ts':
-        case 'tsx':
-            return <span className="text-blue-400 font-bold text-[10px] w-5 shrink-0 text-center">TS</span>;
-        case 'py':
-            return <span className="text-blue-300 font-bold text-[10px] w-5 shrink-0 text-center">PY</span>;
-        case 'java':
-            return <span className="text-red-500 font-bold text-[10px] w-5 shrink-0 text-center">J</span>;
-        case 'cpp':
-            return <span className="text-green-500 font-bold text-[10px] w-5 shrink-0 text-center">C++</span>;
-        case 'c':
-            return <span className="text-purple-400 font-bold text-[10px] w-5 shrink-0 text-center">C</span>;
-        case 'html':
-            return <span className="text-orange-400 font-bold text-[10px] w-5 shrink-0 text-center">&lt;&gt;</span>;
-        case 'css':
-            return <span className="text-blue-300 font-bold text-[10px] w-5 shrink-0 text-center">#</span>;
-        default:
-            return (
-                <span className="w-5 shrink-0 flex items-center justify-center">
-                    <FileCode className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
-                </span>
-            );
+    const ext = fileName.split('.').pop()?.toLowerCase() ?? '';
+    const badge = Object.hasOwn(FILE_BADGES, ext) ? FILE_BADGES[ext] : undefined;
+    if (badge) {
+        return <span className={`${badge.color} font-bold text-[10px] w-5 shrink-0 text-center`}>{badge.label}</span>;
     }
+    return (
+        <span className="w-5 shrink-0 flex items-center justify-center">
+            <FileCode className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+        </span>
+    );
 };
 
 // Helper to build tree from flat file paths
@@ -133,7 +128,7 @@ const buildFileTree = (files: Record<string, SidebarFile>): Record<string, FileT
     return tree;
 };
 
-const FileTreeItem = ({ name, node, path, activeFile, onFileSelect, onDeleteFile, activeFolder, onFolderSelect, level = 0 }: FileTreeItemProps) => {
+const FileTreeItem = React.memo(({ name, node, path, activeFile, onFileSelect, onDeleteFile, activeFolder, onFolderSelect, level = 0 }: FileTreeItemProps) => {
     const [isOpen, setIsOpen] = useState(true);
 
     if (node.type === 'file') {
@@ -212,7 +207,8 @@ const FileTreeItem = ({ name, node, path, activeFile, onFileSelect, onDeleteFile
             </AnimatePresence>
         </div>
     );
-};
+});
+FileTreeItem.displayName = 'FileTreeItem';
 
 export default function Sidebar({
     activeCount,
@@ -233,22 +229,13 @@ export default function Sidebar({
 
     const handleCreateSubmit = (e: React.FormEvent, type: 'file' | 'folder') => {
         e.preventDefault();
-        if (newItemName.trim()) {
-            let finalPath = "";
-            if (activeFolder) {
-                finalPath = activeFolder + "/" + newItemName.trim();
-            } else {
-                finalPath = newItemName.trim();
-            }
+        const trimmed = newItemName.trim();
+        if (!trimmed) return;
 
-            if (type === 'folder') {
-                finalPath += '/.keep';
-            }
-
-            onCreateFile(finalPath);
-            setNewItemName("");
-            setCreatingMode(null);
-        }
+        const basePath = activeFolder ? `${activeFolder}/${trimmed}` : trimmed;
+        onCreateFile(type === 'folder' ? `${basePath}/.keep` : basePath);
+        setNewItemName("");
+        setCreatingMode(null);
     };
 
     const handleDownload = async () => {

@@ -87,7 +87,7 @@ describe("ResetPasswordCard", () => {
     await fillAndSubmit(user, "short");
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "New password must be at least 8 characters long."
+      "New password must be at least 6 characters long."
     );
     expect(mockResetPassword).not.toHaveBeenCalled();
   });

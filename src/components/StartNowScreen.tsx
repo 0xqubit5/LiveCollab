@@ -13,6 +13,13 @@ interface StartNowScreenProps {
 
 type ScreenView = "options" | "join";
 
+const VIEW_MOTION = {
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 },
+  transition: { duration: 0.2 },
+};
+
 export default function StartNowScreen({ isOpen, onClose }: StartNowScreenProps) {
   const router = useRouter();
   const [view, setView] = useState<ScreenView>("options");
@@ -54,6 +61,11 @@ export default function StartNowScreen({ isOpen, onClose }: StartNowScreenProps)
     router.push(`/room/${encodeURIComponent(id)}`);
   };
 
+  const switchView = (nextView: ScreenView) => {
+    setError(null);
+    setView(nextView);
+  };
+
   const handleJoinRoom = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
@@ -65,8 +77,7 @@ export default function StartNowScreen({ isOpen, onClose }: StartNowScreenProps)
     }
 
     if (id.includes("/")) {
-      id = id.replace(/\/+$/, "");
-      id = id.split("/").pop() || id;
+      id = id.replace(/\/+$/, "").split("/").pop() || "";
     }
 
     if (!id) {
@@ -92,7 +103,7 @@ export default function StartNowScreen({ isOpen, onClose }: StartNowScreenProps)
           aria-label="Start collaborating"
         >
           {/* Subtle background glow */}
-          <div className="pointer-events-none fixed left-1/2 top-1/2 h-[420px] w-[720px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-600/15 light:bg-[#a6723e]/18 blur-[120px]" />
+          <div className="pointer-events-none fixed left-1/2 top-1/2 h-105 w-180 -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-600/15 light:bg-[#a6723e]/18 blur-[120px]" />
 
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 12 }}
@@ -107,20 +118,14 @@ export default function StartNowScreen({ isOpen, onClose }: StartNowScreenProps)
               type="button"
               onClick={handleClose}
               aria-label="Close"
-              className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-white light:border-[#5c3d2e]/20 light:bg-[#5c3d2e]/[0.06] light:text-[#5c4332] light:hover:bg-[#5c3d2e]/[0.14] light:hover:text-[#2b1d14] transition-colors cursor-pointer"
+              className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-white light:border-[#5c3d2e]/20 light:bg-[#5c3d2e]/6 light:text-[#5c4332] light:hover:bg-[#5c3d2e]/14 light:hover:text-[#2b1d14] transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <AnimatePresence mode="wait">
               {view === "options" ? (
-                <motion.div
-                  key="options"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2 }}
-                >
+                <motion.div key="options" {...VIEW_MOTION}>
                   <div className="mb-8 pr-10">
                     <h2 className="text-3xl font-black tracking-tight text-balance text-white light:text-[#2b1d14]">
                       Start Now
@@ -160,11 +165,8 @@ export default function StartNowScreen({ isOpen, onClose }: StartNowScreenProps)
                     {/* Join Existing Room */}
                     <button
                       type="button"
-                      onClick={() => {
-                        setError(null);
-                        setView("join");
-                      }}
-                      className="group flex flex-col items-start rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-left hover:border-white/25 hover:bg-white/[0.07] light:border-[#5c3d2e]/15 light:bg-[#efe5d1]/60 light:hover:border-[#5c3d2e]/30 light:hover:bg-[#ede2cd] active:scale-[0.98] transition-all cursor-pointer"
+                      onClick={() => switchView("join")}
+                      className="group flex flex-col items-start rounded-2xl border border-white/10 bg-white/3 p-6 text-left hover:border-white/25 hover:bg-white/7 light:border-[#5c3d2e]/15 light:bg-[#efe5d1]/60 light:hover:border-[#5c3d2e]/30 light:hover:bg-[#ede2cd] active:scale-[0.98] transition-all cursor-pointer"
                     >
                       <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white light:border-[#5c3d2e]/15 light:bg-[#5c3d2e]/10 light:text-[#3a2417]">
                         <LogIn className="h-6 w-6" aria-hidden="true" />
@@ -183,19 +185,10 @@ export default function StartNowScreen({ isOpen, onClose }: StartNowScreenProps)
                   </div>
                 </motion.div>
               ) : (
-                <motion.div
-                  key="join"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2 }}
-                >
+                <motion.div key="join" {...VIEW_MOTION}>
                   <button
                     type="button"
-                    onClick={() => {
-                      setError(null);
-                      setView("options");
-                    }}
+                    onClick={() => switchView("options")}
                     className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-zinc-400 hover:text-white light:text-[#5c4332] light:hover:text-[#2b1d14] transition-colors cursor-pointer"
                   >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />

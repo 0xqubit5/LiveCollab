@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   AlertCircle,
   ArrowLeft,
@@ -73,12 +74,12 @@ export default function ResetPasswordCard({
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#050505] px-4 py-12 text-zinc-100 light:bg-[#f6efe2] light:text-[#2b1d14] selection:bg-indigo-500/30 light:selection:bg-[#6f4528]/20">
       <div className="pointer-events-none fixed inset-0">
-        <div className="absolute left-1/2 top-1/4 h-[460px] w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-600/15 light:bg-[#a6723e]/16 blur-[130px]" />
+        <div className="absolute left-1/2 top-1/4 h-115 w-190 -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-600/15 light:bg-[#a6723e]/16 blur-[130px]" />
       </div>
 
       <Link
         href="/auth"
-        className="absolute left-6 top-6 z-10 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-400 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white light:border-[#5c3d2e]/20 light:bg-[#fbf6ec]/80 light:text-[#5c4332] light:hover:border-[#5c3d2e]/35 light:hover:bg-[#fbf6ec] light:hover:text-[#2b1d14]"
+        className="absolute left-6 top-6 z-10 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/3 px-3 py-1.5 text-xs font-medium text-zinc-400 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/8 hover:text-white light:border-[#5c3d2e]/20 light:bg-[#fbf6ec]/80 light:text-[#5c4332] light:hover:border-[#5c3d2e]/35 light:hover:bg-[#fbf6ec] light:hover:text-[#2b1d14]"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         Back to sign in
@@ -93,11 +94,13 @@ export default function ResetPasswordCard({
           className="mb-6 flex items-center justify-center gap-2"
           aria-label="LiveCollab Home"
         >
-          <img
+          <Image
             src="/Livecollab.svg"
             alt="LiveCollab logo"
             width={32}
             height={32}
+            preload
+            unoptimized
             className="h-8 w-8 object-contain"
           />
           <span className="text-xl font-bold tracking-tight text-white light:text-[#2b1d14]">
@@ -158,12 +161,12 @@ export default function ResetPasswordCard({
                   id="new-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
-                  placeholder="Min. 8 characters"
+                  placeholder="Min. 6 characters"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   disabled={isLoading}
                   required
-                  minLength={8}
+                  minLength={6}
                   className="h-11 w-full rounded-xl border border-white/10 bg-black/40 pl-10 pr-11 text-sm text-zinc-100 placeholder:text-zinc-600 transition-all focus:border-indigo-500/60 focus:bg-black/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 light:border-[#5c3d2e]/20 light:bg-[#f6efe2] light:text-[#2b1d14] light:placeholder:text-[#8f7560] light:focus:border-[#6f4528]/50 light:focus:bg-white/80 light:focus:ring-[#6f4528]/30 disabled:opacity-60"
                 />
                 <button
@@ -199,7 +202,7 @@ export default function ResetPasswordCard({
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   disabled={isLoading}
                   required
-                  minLength={8}
+                  minLength={6}
                   className="h-11 w-full rounded-xl border border-white/10 bg-black/40 pl-10 pr-4 text-sm text-zinc-100 placeholder:text-zinc-600 transition-all focus:border-indigo-500/60 focus:bg-black/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 light:border-[#5c3d2e]/20 light:bg-[#f6efe2] light:text-[#2b1d14] light:placeholder:text-[#8f7560] light:focus:border-[#6f4528]/50 light:focus:bg-white/80 light:focus:ring-[#6f4528]/30 disabled:opacity-60"
                 />
               </div>
@@ -217,7 +220,7 @@ export default function ResetPasswordCard({
         ) : (
           <Link
             href="/auth"
-            className="flex h-11 w-full items-center justify-center rounded-xl border border-white/10 bg-white/5 text-sm font-semibold text-white transition-all hover:bg-white/10 light:border-[#5c3d2e]/20 light:bg-[#5c3d2e]/[0.07] light:text-[#2b1d14] light:hover:bg-[#5c3d2e]/[0.14]"
+            className="flex h-11 w-full items-center justify-center rounded-xl border border-white/10 bg-white/5 text-sm font-semibold text-white transition-all hover:bg-white/10 light:border-[#5c3d2e]/20 light:bg-[#5c3d2e]/7 light:text-[#2b1d14] light:hover:bg-[#5c3d2e]/14"
           >
             Request a new reset link
           </Link>

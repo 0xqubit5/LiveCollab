@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   AlertCircle,
   ArrowLeft,
@@ -55,19 +56,17 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const requestIdRef = useRef(0);
 
-  const fetchUsers = useCallback(async () => {
+  const requestUsers = useCallback(async (search: string, nextOffset: number) => {
     const requestId = ++requestIdRef.current;
-    setIsLoading(true);
-    setError(null);
     try {
       const { data, error: listError } = await authClient.admin.listUsers({
         query: {
           limit: PAGE_SIZE,
-          offset,
-          ...(activeSearch
+          offset: nextOffset,
+          ...(search
             ? {
                 searchField: "email",
-                searchValue: activeSearch,
+                searchValue: search,
                 searchOperator: "contains",
               }
             : {}),
@@ -79,30 +78,60 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
       if (requestId !== requestIdRef.current) return;
 
       if (listError) {
-        setError(listError.message || "Failed to load users.");
-        return;
+        return { error: listError.message || "Failed to load users." };
       }
 
-      setUsers((data?.users as AdminUser[]) || []);
-      setTotal(data?.total || 0);
+      return {
+        users: (data?.users as AdminUser[]) || [],
+        total: data?.total || 0,
+      };
     } catch {
       if (requestId !== requestIdRef.current) return;
-      setError("Network error while loading users.");
-    } finally {
-      if (requestId === requestIdRef.current) {
-        setIsLoading(false);
-      }
+      return { error: "Network error while loading users." };
     }
-  }, [activeSearch, offset]);
+  }, []);
+
+  const applyUsersResult = useCallback(
+    (result: Awaited<ReturnType<typeof requestUsers>>) => {
+      if (!result) return;
+      if ("error" in result) {
+        setError(result.error ?? "Failed to load users.");
+      } else {
+        setUsers(result.users);
+        setTotal(result.total);
+      }
+      setIsLoading(false);
+    },
+    []
+  );
+
+  const fetchUsers = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    applyUsersResult(await requestUsers(activeSearch, offset));
+  }, [activeSearch, offset, applyUsersResult, requestUsers]);
 
   useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+    let cancelled = false;
+    void requestUsers(activeSearch, offset).then((result) => {
+      if (!cancelled) {
+        applyUsersResult(result);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSearch, offset, applyUsersResult, requestUsers]);
 
   const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const nextSearch = searchInput.trim();
+    if (nextSearch !== activeSearch || offset !== 0) {
+      setIsLoading(true);
+      setError(null);
+    }
     setOffset(0);
-    setActiveSearch(searchInput.trim());
+    setActiveSearch(nextSearch);
   };
 
   const runUserAction = async (
@@ -140,9 +169,9 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
     }
   };
 
-  const handleToggleRole = async (user: AdminUser) => {
+  const handleToggleRole = (user: AdminUser) => {
     const nextRole = user.role === "admin" ? "user" : "admin";
-    await runUserAction(
+    return runUserAction(
       user.id,
       () => authClient.admin.setRole({ userId: user.id, role: nextRole }),
       {
@@ -154,8 +183,8 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
     );
   };
 
-  const handleToggleBan = async (user: AdminUser) => {
-    await runUserAction(
+  const handleToggleBan = (user: AdminUser) =>
+    runUserAction(
       user.id,
       () =>
         user.banned
@@ -175,10 +204,9 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
         refetch: true,
       }
     );
-  };
 
-  const handleRevokeSessions = async (user: AdminUser) => {
-    await runUserAction(
+  const handleRevokeSessions = (user: AdminUser) =>
+    runUserAction(
       user.id,
       () => authClient.admin.revokeUserSessions({ userId: user.id }),
       {
@@ -187,12 +215,16 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
         successMessage: `Revoked all active sessions for ${user.email}.`,
       }
     );
-  };
 
   const adminCountOnPage = users.filter((u) => u.role === "admin").length;
   const bannedCountOnPage = users.filter((u) => Boolean(u.banned)).length;
   const pageStart = total === 0 || offset >= total ? 0 : offset + 1;
   const pageEnd = pageStart === 0 ? 0 : Math.min(offset + PAGE_SIZE, total);
+  const summaryCards = [
+    { label: "Total Accounts", value: total, Icon: Users, iconClass: "text-indigo-400 light:text-[#6f4528]" },
+    { label: "Admins (This Page)", value: adminCountOnPage, Icon: ShieldCheck, iconClass: "text-emerald-400 light:text-[#4e6b3f]" },
+    { label: "Banned (This Page)", value: bannedCountOnPage, Icon: Ban, iconClass: "text-red-400 light:text-[#9c3a2b]" },
+  ];
 
   return (
     <div className="min-h-screen bg-[#050505] text-zinc-100 light:bg-[#f6efe2] light:text-[#2b1d14] selection:bg-indigo-500/30 light:selection:bg-[#6f4528]/20">
@@ -202,7 +234,7 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
           <div className="flex items-center gap-4">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white light:border-[#5c3d2e]/20 light:bg-[#fbf6ec]/80 light:text-[#5c4332] light:hover:border-[#5c3d2e]/35 light:hover:bg-[#fbf6ec] light:hover:text-[#2b1d14]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/3 px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:border-white/20 hover:bg-white/8 hover:text-white light:border-[#5c3d2e]/20 light:bg-[#fbf6ec]/80 light:text-[#5c4332] light:hover:border-[#5c3d2e]/35 light:hover:bg-[#fbf6ec] light:hover:text-[#2b1d14]"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Home
@@ -241,7 +273,7 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
             type="button"
             onClick={fetchUsers}
             disabled={isLoading}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.09] light:border-[#5c3d2e]/20 light:bg-[#fbf6ec] light:text-[#3a2417] light:hover:bg-[#ede2cd] disabled:opacity-60 cursor-pointer"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/4 px-4 text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/9 light:border-[#5c3d2e]/20 light:bg-[#fbf6ec] light:text-[#3a2417] light:hover:bg-[#ede2cd] disabled:opacity-60 cursor-pointer"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
@@ -253,31 +285,20 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
 
         {/* Summary Cards */}
         <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-white/10 bg-zinc-900/60 light:border-[#5c3d2e]/15 light:bg-[#fbf6ec] p-5">
-            <div className="flex items-center justify-between text-xs text-zinc-400 light:text-[#5c4332]">
-              <span>Total Accounts</span>
-              <Users className="h-4 w-4 text-indigo-400 light:text-[#6f4528]" aria-hidden="true" />
+          {summaryCards.map(({ label, value, Icon, iconClass }) => (
+            <div
+              key={label}
+              className="rounded-2xl border border-white/10 bg-zinc-900/60 light:border-[#5c3d2e]/15 light:bg-[#fbf6ec] p-5"
+            >
+              <div className="flex items-center justify-between text-xs text-zinc-400 light:text-[#5c4332]">
+                <span>{label}</span>
+                <Icon className={`h-4 w-4 ${iconClass}`} aria-hidden="true" />
+              </div>
+              <div className="mt-2 text-2xl font-bold tabular-nums text-white light:text-[#2b1d14]">
+                {value}
+              </div>
             </div>
-            <div className="mt-2 text-2xl font-bold tabular-nums text-white light:text-[#2b1d14]">{total}</div>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-zinc-900/60 light:border-[#5c3d2e]/15 light:bg-[#fbf6ec] p-5">
-            <div className="flex items-center justify-between text-xs text-zinc-400 light:text-[#5c4332]">
-              <span>Admins (This Page)</span>
-              <ShieldCheck className="h-4 w-4 text-emerald-400 light:text-[#4e6b3f]" aria-hidden="true" />
-            </div>
-            <div className="mt-2 text-2xl font-bold tabular-nums text-white light:text-[#2b1d14]">
-              {adminCountOnPage}
-            </div>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-zinc-900/60 light:border-[#5c3d2e]/15 light:bg-[#fbf6ec] p-5">
-            <div className="flex items-center justify-between text-xs text-zinc-400 light:text-[#5c4332]">
-              <span>Banned (This Page)</span>
-              <Ban className="h-4 w-4 text-red-400 light:text-[#9c3a2b]" aria-hidden="true" />
-            </div>
-            <div className="mt-2 text-2xl font-bold tabular-nums text-white light:text-[#2b1d14]">
-              {bannedCountOnPage}
-            </div>
-          </div>
+          ))}
         </div>
 
         {/* Feedback */}
@@ -322,11 +343,13 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
             <button
               type="button"
               onClick={() => {
+                setIsLoading(true);
+                setError(null);
                 setSearchInput("");
                 setActiveSearch("");
                 setOffset(0);
               }}
-              className="h-10 rounded-xl border border-white/10 bg-white/[0.04] px-4 text-xs font-semibold text-zinc-300 transition-colors hover:bg-white/[0.09] light:border-[#5c3d2e]/20 light:bg-[#fbf6ec] light:text-[#3a2417] light:hover:bg-[#ede2cd] cursor-pointer"
+              className="h-10 rounded-xl border border-white/10 bg-white/4 px-4 text-xs font-semibold text-zinc-300 transition-colors hover:bg-white/9 light:border-[#5c3d2e]/20 light:bg-[#fbf6ec] light:text-[#3a2417] light:hover:bg-[#ede2cd] cursor-pointer"
             >
               Clear
             </button>
@@ -378,14 +401,17 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
                     return (
                       <tr
                         key={user.id}
-                        className="transition-colors hover:bg-white/[0.02]"
+                        className="transition-colors hover:bg-white/2"
                       >
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
                             {user.image ? (
-                              <img
+                              <Image
                                 src={user.image}
                                 alt={user.name}
+                                width={32}
+                                height={32}
+                                unoptimized
                                 referrerPolicy="no-referrer"
                                 className="h-8 w-8 rounded-full border border-white/10 object-cover"
                               />
@@ -450,7 +476,7 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
                                     ? "Demote to user"
                                     : "Promote to admin"
                               }
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition-colors hover:bg-white/[0.09] light:border-[#5c3d2e]/20 light:bg-[#f6efe2] light:text-[#3a2417] light:hover:bg-[#ede2cd] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/4 px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition-colors hover:bg-white/9 light:border-[#5c3d2e]/20 light:bg-[#f6efe2] light:text-[#3a2417] light:hover:bg-[#ede2cd] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                             >
                               {isAdmin ? (
                                 <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -464,7 +490,7 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
                               onClick={() => handleRevokeSessions(user)}
                               disabled={isBusy}
                               title="Revoke all sessions"
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition-colors hover:bg-white/[0.09] light:border-[#5c3d2e]/20 light:bg-[#f6efe2] light:text-[#3a2417] light:hover:bg-[#ede2cd] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/4 px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition-colors hover:bg-white/9 light:border-[#5c3d2e]/20 light:bg-[#f6efe2] light:text-[#3a2417] light:hover:bg-[#ede2cd] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                             >
                               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                               Revoke
@@ -507,18 +533,26 @@ export default function AdminDashboard({ currentUser }: AdminDashboardProps) {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_SIZE))}
+                onClick={() => {
+                  setIsLoading(true);
+                  setError(null);
+                  setOffset((prev) => Math.max(0, prev - PAGE_SIZE));
+                }}
                 disabled={offset === 0 || isLoading}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] transition-colors hover:bg-white/[0.09] light:border-[#5c3d2e]/20 light:bg-[#f6efe2] light:hover:bg-[#ede2cd] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/4 transition-colors hover:bg-white/9 light:border-[#5c3d2e]/20 light:bg-[#f6efe2] light:hover:bg-[#ede2cd] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 aria-label="Previous page"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
-                onClick={() => setOffset((prev) => prev + PAGE_SIZE)}
+                onClick={() => {
+                  setIsLoading(true);
+                  setError(null);
+                  setOffset((prev) => prev + PAGE_SIZE);
+                }}
                 disabled={offset + PAGE_SIZE >= total || isLoading}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] transition-colors hover:bg-white/[0.09] light:border-[#5c3d2e]/20 light:bg-[#f6efe2] light:hover:bg-[#ede2cd] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/4 transition-colors hover:bg-white/9 light:border-[#5c3d2e]/20 light:bg-[#f6efe2] light:hover:bg-[#ede2cd] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 aria-label="Next page"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />

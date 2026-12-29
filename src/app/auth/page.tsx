@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import AuthCard from "@/components/auth/AuthCard";
-import { auth, configuredSocialProviders } from "@/lib/auth";
+import { ensureAuthSchema, getAuth, getConfiguredSocialProviders } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,8 @@ export default async function AuthPage({
   let initialError: string | null = null;
 
   try {
-    session = await auth.api.getSession({
+    await ensureAuthSchema();
+    session = await getAuth().api.getSession({
       headers: requestHeaders,
     });
   } catch (err) {
@@ -65,7 +66,7 @@ export default async function AuthPage({
 
   return (
     <AuthCard
-      socialProviders={configuredSocialProviders}
+      socialProviders={getConfiguredSocialProviders()}
       callbackURL={callbackURL}
       initialError={initialError}
     />

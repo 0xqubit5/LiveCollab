@@ -41,13 +41,13 @@
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^9",
-    "eslint-config-next": "16.1.1",
+    "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
     "tailwindcss": "^4",
     "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "description": "Real-time code collaboration platform for developers",
   "repository": {
@@ -60,8 +60,8 @@
   },
   "homepage": "https://github.com/0xqubit5/LiveCollab#readme",
   "allowScripts": {
-    "esbuild@0.27.2": true,
-    "sharp@0.34.5": true,
+    "esbuild@0.28.2": true,
+    "sharp@0.35.6": true,
     "unrs-resolver@1.11.1": true
   }
 }

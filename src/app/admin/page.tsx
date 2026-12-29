@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import AdminDashboard from "@/components/admin/AdminDashboard";
-import { auth } from "@/lib/auth";
+import { ensureAuthSchema, getAuth } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,8 @@ export default async function AdminPage() {
   let session = null;
 
   try {
-    session = await auth.api.getSession({
+    await ensureAuthSchema();
+    session = await getAuth().api.getSession({
       headers: await headers(),
     });
   } catch (err) {

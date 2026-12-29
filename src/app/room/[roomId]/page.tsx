@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSocket } from '../../../hooks/useSocket';
@@ -39,6 +40,13 @@ interface CodeChangePayload {
     fileName: string;
     code: string;
 }
+
+const EXT_LANGUAGE: Record<string, string> = {
+    js: 'javascript',
+    py: 'python',
+    java: 'java',
+    cpp: 'cpp',
+};
 
 export default function RoomPage() {
     const { roomId: rawRoomId } = useParams();
@@ -181,10 +189,8 @@ export default function RoomPage() {
 
     const handleCreateFile = (name: string) => {
         if (files[name]) return;
-        const lang = name.endsWith('.js') ? 'javascript' :
-            name.endsWith('.py') ? 'python' :
-                name.endsWith('.java') ? 'java' :
-                    name.endsWith('.cpp') ? 'cpp' : 'javascript';
+        const ext = name.split('.').pop()?.toLowerCase() ?? '';
+        const lang = Object.hasOwn(EXT_LANGUAGE, ext) ? EXT_LANGUAGE[ext] : 'javascript';
 
         const newFile: RoomFile = { name, language: lang, content: "" };
         setFiles((prev) => ({ ...prev, [name]: newFile }));
@@ -273,11 +279,11 @@ export default function RoomPage() {
         <div className="flex flex-col h-screen bg-[#030304] text-zinc-100 font-sans overflow-hidden selection:bg-indigo-500/30">
             {/* Atmosphere */}
             <div className="fixed inset-0 pointer-events-none z-0">
-                <div className="absolute top-[-20%] left-[20%] w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-[120px]" />
+                <div className="absolute top-[-20%] left-[20%] w-125 h-125 bg-indigo-500/10 rounded-full blur-[120px]" />
             </div>
 
             {/* Navbar */}
-            <header className="flex-none h-14 px-4 flex items-center justify-between border-b border-white/[0.08] bg-black/40 backdrop-blur-xl sticky top-0 z-50">
+            <header className="flex-none h-14 px-4 flex items-center justify-between border-b border-white/8 bg-black/40 backdrop-blur-xl sticky top-0 z-50">
                 <div className="flex items-center gap-4">
                     <button
                         type="button"
@@ -289,11 +295,13 @@ export default function RoomPage() {
                     </button>
                     <Link href="/" className="flex items-center gap-0">
                         <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
-                            <img
+                            <Image
                             src="/Livecollab.svg"
                             alt="LiveCollab logo"
                             width={24}
                             height={24}
+                            preload
+                            unoptimized
                             className="relative z-10 h-6 w-6 object-contain"
                             />
                         </div>
@@ -338,7 +346,7 @@ export default function RoomPage() {
                     </motion.button>
 
                     <motion.button onClick={runCode} disabled={isRunning} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="relative group overflow-hidden px-5 py-1.5 rounded-lg">
-                        <div className="absolute inset-0 bg-gradient-to-r from-indigo-600 to-purple-600 group-hover:opacity-90 transition-opacity"></div>
+                        <div className="absolute inset-0 bg-linear-to-r from-indigo-600 to-purple-600 group-hover:opacity-90 transition-opacity"></div>
                         <div className="relative flex items-center gap-2 text-white text-xs font-bold tracking-wide">
                             {isRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />}
                             Run
@@ -346,9 +354,12 @@ export default function RoomPage() {
                     </motion.button>
 
                     {sessionUserImage ? (
-                        <img
+                        <Image
                             src={sessionUserImage}
                             alt={userName}
+                            width={32}
+                            height={32}
+                            unoptimized
                             referrerPolicy="no-referrer"
                             className="w-8 h-8 rounded-full border border-indigo-500/30 object-cover"
                         />
@@ -395,7 +406,7 @@ export default function RoomPage() {
                                                 key={fileName}
                                                 onClick={() => setActiveFile(fileName)}
                                                 className={cn(
-                                                    "flex items-center gap-2 px-3 py-1.5 rounded-t-lg border-t border-l border-r text-xs font-medium min-w-[120px] cursor-pointer transition-colors max-w-[200px] group relative select-none",
+                                                    "flex items-center gap-2 px-3 py-1.5 rounded-t-lg border-t border-l border-r text-xs font-medium min-w-30 cursor-pointer transition-colors max-w-50 group relative select-none",
                                                     activeFile === fileName
                                                         ? "bg-[#1e1e1e] border-white/10 text-white"
                                                         : "bg-transparent border-transparent text-zinc-500 hover:bg-white/5"
@@ -436,7 +447,7 @@ export default function RoomPage() {
                                 </div>
 
                                 {/* Terminal Area */}
-                                <div className="w-1/3 min-w-[300px] flex flex-col border-l border-white/5 bg-[#09090b]">
+                                <div className="w-1/3 min-w-75 flex flex-col border-l border-white/5 bg-[#09090b]">
                                     <div className="flex-none h-9 flex items-center px-4 border-b border-white/5 bg-[#09090b] justify-between">
                                         <div className="flex items-center gap-2 text-zinc-400">
                                             <Terminal className="w-3.5 h-3.5" aria-hidden="true" />

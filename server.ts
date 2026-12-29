@@ -1,8 +1,7 @@
 import { createServer } from "http";
-import { parse } from "url";
 import next from "next";
 import { Server } from "socket.io";
-import { closeDbPool } from "./src/lib/db";
+import { closeDatabase } from "./src/lib/db";
 
 interface RoomFile {
     name: string;
@@ -22,8 +21,56 @@ interface RoomData {
 }
 
 const dev = process.env.NODE_ENV !== "production";
-const hostname = "localhost";
-const defaultPort = parseInt(process.env.PORT || "3000", 10);
+const listenHost = process.env.HOST?.trim() || (dev ? "localhost" : undefined);
+const nextHostname = listenHost ?? "0.0.0.0";
+const parsePort = (raw: string | undefined): number => {
+    const parsed = Number.parseInt(raw ?? "", 10);
+    return Number.isInteger(parsed) && parsed > 0 && parsed <= 65_535 ? parsed : 3000;
+};
+const defaultPort = parsePort(process.env.PORT);
+
+const EMPTY_ROOM_TTL_MS = 5 * 60_000;
+const MAX_ROOMS = 1_000;
+const MAX_FILES_PER_ROOM = 100;
+const MAX_FILE_CONTENT_LENGTH = 512 * 1024;
+const MAX_FILE_NAME_LENGTH = 128;
+const MAX_ROOM_ID_LENGTH = 128;
+const MAX_USER_NAME_LENGTH = 64;
+const MAX_CHAT_MESSAGE_LENGTH = 2_000;
+
+const normalizeOrigin = (raw: string | undefined): string | undefined => {
+    const trimmed = raw?.trim();
+    if (!trimmed) return undefined;
+    try {
+        return new URL(trimmed).origin;
+    } catch {
+        return undefined;
+    }
+};
+
+const normalizeHostOrigin = (raw: string | undefined): string | undefined => {
+    const trimmed = raw?.trim();
+    if (!trimmed) return undefined;
+    return normalizeOrigin(
+        trimmed.startsWith("http://") || trimmed.startsWith("https://")
+            ? trimmed
+            : `https://${trimmed}`
+    );
+};
+
+const allowedCorsOrigins = Array.from(
+    new Set(
+        [
+            normalizeOrigin(process.env.BETTER_AUTH_URL),
+            normalizeOrigin(process.env.RENDER_EXTERNAL_URL),
+            normalizeHostOrigin(process.env.RAILWAY_PUBLIC_DOMAIN),
+            ...(process.env.TRUSTED_ORIGINS ?? "")
+                .split(",")
+                .map((origin) => origin.trim())
+                .filter(Boolean),
+        ].filter((origin): origin is string => Boolean(origin))
+    )
+);
 
 const createRoomData = (): RoomData => {
     const files: Record<string, RoomFile> = Object.create(null);
@@ -41,12 +88,14 @@ const isPayloadObject = (payload: unknown): payload is Record<string, unknown> =
 
 let activeIo: Server | undefined;
 let activeHttpServer: ReturnType<typeof createServer> | undefined;
+let clearAllRoomTimers: (() => void) | undefined;
 let isShuttingDown = false;
 
 const shutdown = (signal: NodeJS.Signals) => {
     if (isShuttingDown) return;
     isShuttingDown = true;
     console.log(`\nReceived ${signal}. Shutting down gracefully...`);
+    clearAllRoomTimers?.();
 
     const forceExitTimer = setTimeout(() => {
         console.error("Forced shutdown after timeout.");
@@ -65,7 +114,7 @@ const shutdown = (signal: NodeJS.Signals) => {
                     activeHttpServer!.close((err) => (err ? reject(err) : resolve()));
                 });
             }
-            await closeDbPool();
+            await closeDatabase();
             clearTimeout(forceExitTimer);
             process.exit(0);
         } catch (err) {
@@ -83,30 +132,70 @@ process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 const startServer = (port: number) => {
     // when using middleware `hostname` and `port` must be provided below
-    const app = next({ dev, hostname, port });
+    const app = next({ dev, hostname: nextHostname, port });
     const handle = app.getRequestHandler();
 
     app.prepare().then(() => {
         if (isShuttingDown) return;
 
-        const httpServer = createServer((req, res) => {
-            // Next.js RequestHandler expects UrlWithParsedQuery rather than WHATWG URL
-            const parsedUrl = parse(req.url ?? "/", true);
-            handle(req, res, parsedUrl);
-        });
-
-        const io = new Server(httpServer, {
-            cors: {
-                origin: "*",
-                methods: ["GET", "POST"],
-            },
-        });
-
         // Store room state keyed by roomId and track joined rooms per socket for O(1) cleanup
-        const EMPTY_ROOM_TTL_MS = 5 * 60_000;
         const rooms = new Map<string, RoomData>();
         const socketRooms = new Map<string, Set<string>>();
         const emptyRoomTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+        clearAllRoomTimers = () => {
+            for (const timer of emptyRoomTimers.values()) {
+                clearTimeout(timer);
+            }
+            emptyRoomTimers.clear();
+        };
+
+        const httpServer = createServer((req, res) => {
+            const rawUrl = req.url ?? "/";
+            const queryIndex = rawUrl.indexOf("?");
+            const urlPath = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
+
+            if (
+                (req.method === "GET" || req.method === "HEAD") &&
+                (urlPath === "/health" || urlPath === "/api/health")
+            ) {
+                res.statusCode = 200;
+                res.setHeader("Content-Type", "application/json; charset=utf-8");
+                res.setHeader("Cache-Control", "no-store");
+                if (req.method === "HEAD") {
+                    res.end();
+                } else {
+                    res.end(
+                        JSON.stringify({
+                            status: "ok",
+                            uptime: Math.floor(process.uptime()),
+                            timestamp: new Date().toISOString(),
+                            rooms: rooms.size,
+                        })
+                    );
+                }
+                return;
+            }
+
+            handle(req, res);
+        });
+
+        // Exceed reverse-proxy idle timeouts (Render recommends 120s) to avoid 502 keep-alive races.
+        httpServer.keepAliveTimeout = 120_000;
+        httpServer.headersTimeout = 125_000;
+
+        const io = new Server(httpServer, {
+            cors: {
+                origin: dev ? "*" : allowedCorsOrigins.length > 0 ? allowedCorsOrigins : false,
+                methods: ["GET", "POST"],
+            },
+            maxHttpBufferSize: 1_000_000,
+            perMessageDeflate: {
+                threshold: 1024,
+            },
+            pingInterval: 25_000,
+            pingTimeout: 20_000,
+        });
 
         const clearEmptyRoomTimer = (roomId: string) => {
             const timer = emptyRoomTimers.get(roomId);
@@ -139,15 +228,28 @@ const startServer = (port: number) => {
         };
 
         io.on("connection", (socket) => {
-            console.log("Client connected:", socket.id);
+            if (dev) {
+                console.log("Client connected:", socket.id);
+            }
 
             socket.on("join-room", (payload: unknown) => {
                 if (!isPayloadObject(payload)) return;
                 const { roomId, userName } = payload;
 
-                if (typeof roomId !== "string" || !roomId) {
-                    console.log("Invalid roomId in join-room");
+                if (typeof roomId !== "string" || !roomId || roomId.length > MAX_ROOM_ID_LENGTH) {
+                    if (dev) console.log("Invalid roomId in join-room");
                     return;
+                }
+
+                let roomData = rooms.get(roomId);
+                if (!roomData) {
+                    if (rooms.size >= MAX_ROOMS) {
+                        console.warn(`Room limit (${MAX_ROOMS}) reached; rejecting room ${roomId}`);
+                        socket.emit("room-error", "Server is at room capacity. Please try again later.");
+                        return;
+                    }
+                    roomData = createRoomData();
+                    rooms.set(roomId, roomData);
                 }
 
                 const joinedRooms = socketRooms.get(socket.id) ?? new Set<string>();
@@ -163,21 +265,18 @@ const startServer = (port: number) => {
                 socketRooms.set(socket.id, joinedRooms);
 
                 socket.join(roomId);
+                const normalizedName =
+                    typeof userName === "string" && userName.trim()
+                        ? userName.trim().slice(0, MAX_USER_NAME_LENGTH)
+                        : `User ${socket.id.slice(0, 4)}`;
                 const user: RoomUser = {
                     id: socket.id,
-                    name:
-                        typeof userName === "string" && userName
-                            ? userName
-                            : `User ${socket.id.slice(0, 4)}`,
+                    name: normalizedName,
                     color: `#${Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, "0")}`,
                 };
 
-                console.log(`${user.name} joined room ${roomId}`);
-
-                let roomData = rooms.get(roomId);
-                if (!roomData) {
-                    roomData = createRoomData();
-                    rooms.set(roomId, roomData);
+                if (dev) {
+                    console.log(`${user.name} joined room ${roomId}`);
                 }
 
                 // Add user to room
@@ -232,11 +331,27 @@ const startServer = (port: number) => {
             socket.on("chat-message", (payload: unknown) => {
                 if (!isPayloadObject(payload)) return;
                 const { roomId, message, userName } = payload;
-                if (typeof roomId !== "string" || !roomId) return;
+                if (
+                    typeof roomId !== "string" ||
+                    !roomId ||
+                    typeof message !== "string" ||
+                    !message ||
+                    message.length > MAX_CHAT_MESSAGE_LENGTH
+                ) {
+                    return;
+                }
 
+                const room = rooms.get(roomId);
+                const user = room && Object.hasOwn(room.users, socket.id) ? room.users[socket.id] : undefined;
+                if (!user) return;
+
+                const sender =
+                    typeof userName === "string" && userName.trim()
+                        ? userName.trim().slice(0, MAX_USER_NAME_LENGTH)
+                        : user.name;
                 const timestamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
                 io.to(roomId).emit("chat-message", {
-                    sender: userName,
+                    sender,
                     message,
                     timestamp,
                     isSystem: false,
@@ -246,10 +361,20 @@ const startServer = (port: number) => {
             socket.on("code-change", (payload: unknown) => {
                 if (!isPayloadObject(payload)) return;
                 const { roomId, fileName, code } = payload;
-                if (typeof roomId !== "string" || !roomId || typeof fileName !== "string") return;
+                if (
+                    typeof roomId !== "string" ||
+                    !roomId ||
+                    typeof fileName !== "string" ||
+                    fileName.length > MAX_FILE_NAME_LENGTH ||
+                    typeof code !== "string" ||
+                    code.length > MAX_FILE_CONTENT_LENGTH
+                ) {
+                    return;
+                }
 
                 const roomData = rooms.get(roomId);
-                if (roomData && Object.hasOwn(roomData.files, fileName) && typeof code === "string") {
+                if (!roomData || !Object.hasOwn(roomData.users, socket.id)) return;
+                if (Object.hasOwn(roomData.files, fileName)) {
                     roomData.files[fileName].content = code;
                 }
                 socket.to(roomId).emit("code-change", { fileName, code });
@@ -258,13 +383,26 @@ const startServer = (port: number) => {
             socket.on("create-file", (payload: unknown) => {
                 if (!isPayloadObject(payload)) return;
                 const { roomId, fileName, language } = payload;
-                if (typeof roomId !== "string" || !roomId || typeof fileName !== "string" || !fileName) return;
+                if (
+                    typeof roomId !== "string" ||
+                    !roomId ||
+                    typeof fileName !== "string" ||
+                    !fileName ||
+                    fileName.length > MAX_FILE_NAME_LENGTH
+                ) {
+                    return;
+                }
 
                 const roomData = rooms.get(roomId);
-                if (roomData && !Object.hasOwn(roomData.files, fileName)) {
+                if (
+                    roomData &&
+                    Object.hasOwn(roomData.users, socket.id) &&
+                    !Object.hasOwn(roomData.files, fileName) &&
+                    Object.keys(roomData.files).length < MAX_FILES_PER_ROOM
+                ) {
                     const file: RoomFile = {
                         name: fileName,
-                        language: typeof language === "string" ? language : "javascript",
+                        language: typeof language === "string" ? language.slice(0, 32) : "javascript",
                         content: "",
                     };
                     roomData.files[fileName] = file;
@@ -275,10 +413,17 @@ const startServer = (port: number) => {
             socket.on("delete-file", (payload: unknown) => {
                 if (!isPayloadObject(payload)) return;
                 const { roomId, fileName } = payload;
-                if (typeof roomId !== "string" || !roomId || typeof fileName !== "string") return;
+                if (
+                    typeof roomId !== "string" ||
+                    !roomId ||
+                    typeof fileName !== "string" ||
+                    fileName.length > MAX_FILE_NAME_LENGTH
+                ) {
+                    return;
+                }
 
                 const roomData = rooms.get(roomId);
-                if (roomData) {
+                if (roomData && Object.hasOwn(roomData.users, socket.id)) {
                     if (Object.hasOwn(roomData.files, fileName)) {
                         delete roomData.files[fileName];
                     }
@@ -291,6 +436,8 @@ const startServer = (port: number) => {
                 const { roomId, prevPoint, currentPoint, color, width } = payload;
                 if (typeof roomId !== "string" || !roomId) return;
 
+                const roomData = rooms.get(roomId);
+                if (!roomData || !Object.hasOwn(roomData.users, socket.id)) return;
                 socket.to(roomId).emit("draw-line", { prevPoint, currentPoint, color, width });
             });
 
@@ -299,6 +446,8 @@ const startServer = (port: number) => {
                 const { roomId } = payload;
                 if (typeof roomId !== "string" || !roomId) return;
 
+                const roomData = rooms.get(roomId);
+                if (!roomData || !Object.hasOwn(roomData.users, socket.id)) return;
                 io.to(roomId).emit("clear-board");
             });
 
@@ -313,22 +462,40 @@ const startServer = (port: number) => {
             });
         });
 
-        httpServer
-            .once("error", (err: NodeJS.ErrnoException) => {
-                if (err.code === "EADDRINUSE" && !process.env.PORT) {
-                    const nextPort = port + 1;
-                    console.warn(`Port ${port} is busy. Retrying on http://${hostname}:${nextPort}...`);
-                    startServer(nextPort);
-                    return;
-                }
-                console.error(err);
-                process.exit(1);
-            })
-            .listen(port, () => {
-                activeIo = io;
-                activeHttpServer = httpServer;
-                console.log(`> Ready on http://${hostname}:${port}`);
-            });
+        const onListen = () => {
+            activeIo = io;
+            activeHttpServer = httpServer;
+            const addr = httpServer.address();
+            const rawHost =
+                listenHost ??
+                (typeof addr === "object" && addr !== null && addr.address !== "::"
+                    ? addr.address
+                    : nextHostname);
+            const displayHost = rawHost.includes(":") ? `[${rawHost}]` : rawHost;
+            console.log(`> Ready on http://${displayHost}:${port} (${dev ? "dev" : "production"})`);
+        };
+
+        httpServer.once("error", (err: NodeJS.ErrnoException) => {
+            if (err.code === "EADDRINUSE" && !process.env.PORT) {
+                const nextPort = port + 1;
+                console.warn(`Port ${port} is busy. Retrying on http://${nextHostname}:${nextPort}...`);
+                startServer(nextPort);
+                return;
+            }
+            console.error(err);
+            process.exit(1);
+        });
+
+        if (listenHost) {
+            httpServer.listen(port, listenHost, onListen);
+        } else {
+            // Omit host in production so Node binds dual-stack (IPv4 + IPv6 on Linux)
+            // for both Render's IPv4 edge and Railway's IPv4/IPv6 networking.
+            httpServer.listen(port, onListen);
+        }
+    }).catch((err) => {
+        console.error("Failed to prepare Next.js app:", err);
+        process.exit(1);
     });
 };
 

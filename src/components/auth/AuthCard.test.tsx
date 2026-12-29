@@ -76,7 +76,7 @@ describe("AuthCard", () => {
   it("toggles password visibility across password fields", async () => {
     const { user } = renderAuthCard();
 
-    await user.click(screen.getByRole("tab", { name: "Create Account" }));
+    await user.click(screen.getByRole("button", { name: "Create an account" }));
 
     const passwordInput = screen.getByLabelText("Password");
     const confirmInput = screen.getByLabelText("Confirm password");
@@ -180,7 +180,7 @@ describe("AuthCard", () => {
     it("hides OAuth options and shows the sign-up form immediately", async () => {
       const { user } = renderAuthCard();
 
-      await user.click(screen.getByRole("tab", { name: "Create Account" }));
+      await user.click(screen.getByRole("button", { name: "Create an account" }));
 
       expect(screen.queryByRole("button", { name: "Google" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "GitHub" })).not.toBeInTheDocument();
@@ -218,7 +218,7 @@ describe("AuthCard", () => {
     ])("validates $caseName", async ({ name, password, confirm, expected }) => {
       const { user } = renderAuthCard();
 
-      await user.click(screen.getByRole("tab", { name: "Create Account" }));
+      await user.click(screen.getByRole("button", { name: "Create an account" }));
       await user.type(screen.getByLabelText("Full name"), name);
       await user.type(screen.getByLabelText("Email address"), "ada@example.com");
       await user.type(screen.getByLabelText("Password"), password);
@@ -233,7 +233,7 @@ describe("AuthCard", () => {
       mockSignUpEmail.mockResolvedValue({ error: null });
       const { user } = renderAuthCard();
 
-      await user.click(screen.getByRole("tab", { name: "Create Account" }));
+      await user.click(screen.getByRole("button", { name: "Create an account" }));
       await user.type(screen.getByLabelText("Full name"), "  Ada Lovelace  ");
       await user.type(screen.getByLabelText("Email address"), "  ada@example.com  ");
       await user.type(screen.getByLabelText("Password"), "UniquePassword!1");
@@ -259,7 +259,7 @@ describe("AuthCard", () => {
       });
       const { user } = renderAuthCard();
 
-      await user.click(screen.getByRole("tab", { name: "Create Account" }));
+      await user.click(screen.getByRole("button", { name: "Create an account" }));
       await user.type(screen.getByLabelText("Full name"), "Ada Lovelace");
       await user.type(screen.getByLabelText("Email address"), "ada@example.com");
       await user.type(screen.getByLabelText("Password"), "UniquePassword!1");
@@ -277,7 +277,7 @@ describe("AuthCard", () => {
       mockSignUpEmail.mockRejectedValue(new Error("Offline"));
       const { user } = renderAuthCard();
 
-      await user.click(screen.getByRole("tab", { name: "Create Account" }));
+      await user.click(screen.getByRole("button", { name: "Create an account" }));
       await user.type(screen.getByLabelText("Full name"), "Ada Lovelace");
       await user.type(screen.getByLabelText("Email address"), "ada@example.com");
       await user.type(screen.getByLabelText("Password"), "UniquePassword!1");

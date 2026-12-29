@@ -3,6 +3,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users,
@@ -56,7 +57,20 @@ const FEATURES: FeatureItem[] = [
   { icon: Command, title: "Command Palette", desc: "Keyboard-first navigation. Switch files, run code, and change themes without touching the mouse." },
 ];
 
-function FeatureCard({
+const STEPS = [
+  { step: "01", title: "Create a Room", desc: "One click to spin up a fresh environment." },
+  { step: "02", title: "Share the Link", desc: "Send the URL to your team. No signup required." },
+  { step: "03", title: "Start Building", desc: "Code, debug, and execute together instantly." },
+] as const;
+
+const FAQS = [
+  { q: "Is LiveCollab really free?", a: "Yes! You can create unlimited rooms and collaborate for free. We may introduce premium features for enterprises later." },
+  { q: "What languages are supported?", a: "We support JavaScript, TypeScript, Python, Java, C++, and more via the Piston execution API." },
+  { q: "Is my code saved?", a: "Currently, sessions are ephemeral. Code lives as long as the room is active. We recommend saving locally for long-term storage." },
+  { q: "Can I use this for interviews?", a: "Absolutely. Many companies use LiveCollab for system design and coding interviews due to its low latency and simplicity." },
+] as const;
+
+const FeatureCard = React.memo(function FeatureCard({
   feature,
   index,
   isActive,
@@ -65,7 +79,7 @@ function FeatureCard({
   feature: FeatureItem;
   index: number;
   isActive: boolean;
-  onToggle: () => void;
+  onToggle: (index: number) => void;
 }) {
   const cardRef = useRef<HTMLButtonElement>(null);
   const lastPointerTypeRef = useRef<string>("");
@@ -121,13 +135,13 @@ function FeatureCard({
           window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
         lastPointerTypeRef.current = "";
         if (isPhoneOrTouch) {
-          onToggle();
+          onToggle(index);
         }
       }}
       className="feature-card relative flex flex-col items-start w-full overflow-hidden p-5 rounded-xl bg-zinc-900/50 border border-white/5 light:bg-[#fbf6ec] light:border-[#5c3d2e]/15 text-left cursor-pointer transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e03a56]/60 light:focus-visible:ring-[#6f4528]/50 motion-reduce:transition-none"
     >
       {/* Base dark / day layer */}
-      <span className="w-9 h-9 rounded-lg bg-white/5 border border-transparent light:bg-[#5c3d2e]/[0.08] light:border-[#5c3d2e]/10 flex items-center justify-center mb-4">
+      <span className="w-9 h-9 rounded-lg bg-white/5 border border-transparent light:bg-[#5c3d2e]/8 light:border-[#5c3d2e]/10 flex items-center justify-center mb-4">
         <Icon className="w-4 h-4 text-zinc-400 light:text-[#6f4528]" aria-hidden="true" />
       </span>
       <span className="block text-base font-bold mb-1.5 text-white light:text-[#2b1d14]">{feature.title}</span>
@@ -146,7 +160,7 @@ function FeatureCard({
       </span>
     </motion.button>
   );
-}
+});
 
 export default function Home() {
   const [isStartOpen, setIsStartOpen] = useState(false);
@@ -156,6 +170,10 @@ export default function Home() {
 
   const handleCloseStart = useCallback(() => {
     setIsStartOpen(false);
+  }, []);
+
+  const handleToggleFeature = useCallback((index: number) => {
+    setActiveFeature((prev) => (prev === index ? null : index));
   }, []);
 
   return (
@@ -171,11 +189,13 @@ export default function Home() {
     >
       {/* Centered Logo Icon */}
       <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
-        <img
+        <Image
           src="/Livecollab.svg"
           alt="LiveCollab logo"
           width={32}
           height={32}
+          preload
+          unoptimized
           className="relative z-10 h-8 w-8 object-contain"
         />
       </div>
@@ -201,7 +221,7 @@ export default function Home() {
         {/* HERO SECTION */}
         <section className="relative min-h-screen pt-32 pb-20 px-6 flex flex-col items-center justify-center overflow-hidden">
           {/* Subtle background accent */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-indigo-600/10 light:bg-[#a6723e]/18 rounded-full blur-[120px] opacity-30 light:opacity-60 pointer-events-none"></div>
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-200 h-100 bg-indigo-600/10 light:bg-[#a6723e]/18 rounded-full blur-[120px] opacity-30 light:opacity-60 pointer-events-none"></div>
 
           <motion.div
             initial="initial"
@@ -239,11 +259,9 @@ export default function Home() {
                 }}
                 className="group relative w-full sm:w-auto h-12 px-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white light:bg-[#6f4528] light:hover:bg-[#56331c] light:text-[#fbf6ec] font-bold text-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <Zap className="w-4 h-4" aria-hidden="true" />
-                  Start Now
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                </span>
+                <Zap className="w-4 h-4" aria-hidden="true" />
+                Start Now
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </button>
             </motion.div>
 
@@ -269,7 +287,7 @@ export default function Home() {
               </div>
 
               {/* Fake Editor Content */}
-              <div className="grid grid-cols-12 h-[400px] text-left">
+              <div className="grid grid-cols-12 h-100 text-left">
                 {/* Sidebar */}
                 <div className="col-span-3 border-r border-white/5 light:border-[#5c3d2e]/15 light:bg-[#f3e9d6] p-4 space-y-3 hidden md:block">
                   <div className="flex items-center gap-2 text-indigo-400 light:text-[#6f4528] text-xs font-bold mb-4"><Terminal className="w-4 h-4" aria-hidden="true" /> PROJECT</div>
@@ -318,7 +336,7 @@ export default function Home() {
         </section>
 
         {/* STATS / TRUST */}
-        <section className="py-10 border-y border-white/5 bg-white/[0.02] light:border-[#5c3d2e]/15 light:bg-[#ede2cd]">
+        <section className="py-10 border-y border-white/5 bg-white/2 light:border-[#5c3d2e]/15 light:bg-[#ede2cd]">
           <div className="max-w-6xl mx-auto px-6 flex flex-wrap justify-center gap-12 md:gap-24 opacity-60 light:opacity-80 grayscale hover:grayscale-0 transition-all duration-500">
             <div className="flex items-center gap-2 text-lg font-bold text-white light:text-[#3a2417]"><Globe className="w-5 h-5" aria-hidden="true" /> Global Scale</div>
             <div className="flex items-center gap-2 text-lg font-bold text-white light:text-[#3a2417]"><Shield className="w-5 h-5" aria-hidden="true" /> Enterprise Secure</div>
@@ -344,7 +362,7 @@ export default function Home() {
                   feature={feature}
                   index={i}
                   isActive={activeFeature === i}
-                  onToggle={() => setActiveFeature((prev) => (prev === i ? null : i))}
+                  onToggle={handleToggleFeature}
                 />
               ))}
             </div>
@@ -358,12 +376,8 @@ export default function Home() {
               <div className="w-full md:w-1/2">
                 <h2 className="text-4xl md:text-5xl font-black tracking-tight leading-[1.1] text-balance mb-8 light:text-[#2b1d14]">Ready in seconds. <br />Not minutes.</h2>
                 <div className="space-y-8">
-                  {[
-                    { step: "01", title: "Create a Room", desc: "One click to spin up a fresh environment." },
-                    { step: "02", title: "Share the Link", desc: "Send the URL to your team. No signup required." },
-                    { step: "03", title: "Start Building", desc: "Code, debug, and execute together instantly." }
-                  ].map((s, i) => (
-                    <div key={i} className="flex gap-6">
+                  {STEPS.map((s) => (
+                    <div key={s.step} className="flex gap-6">
                       <div className="text-3xl font-black text-indigo-500/20 light:text-[#6f4528]/35 font-mono tabular-nums">{s.step}</div>
                       <div>
                         <h4 className="text-xl font-bold mb-1 text-white light:text-[#2b1d14]">{s.title}</h4>
@@ -403,16 +417,11 @@ export default function Home() {
           <div className="max-w-3xl mx-auto">
             <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-balance mb-12 text-center light:text-[#2b1d14]">Frequently Asked Questions</h2>
             <div className="space-y-4">
-              {[
-                { q: "Is LiveCollab really free?", a: "Yes! You can create unlimited rooms and collaborate for free. We may introduce premium features for enterprises later." },
-                { q: "What languages are supported?", a: "We support JavaScript, TypeScript, Python, Java, C++, and more via the Piston execution API." },
-                { q: "Is my code saved?", a: "Currently, sessions are ephemeral. Code lives as long as the room is active. We recommend saving locally for long-term storage." },
-                { q: "Can I use this for interviews?", a: "Absolutely. Many companies use LiveCollab for system design and coding interviews due to its low latency and simplicity." }
-              ].map((item, i) => (
-                <div key={i} className="border border-white/5 rounded-2xl bg-zinc-900/30 light:border-[#5c3d2e]/15 light:bg-[#fbf6ec] overflow-hidden">
+              {FAQS.map((item, i) => (
+                <div key={item.q} className="border border-white/5 rounded-2xl bg-zinc-900/30 light:border-[#5c3d2e]/15 light:bg-[#fbf6ec] overflow-hidden">
                   <button
                     onClick={() => setActiveFaq(activeFaq === i ? null : i)}
-                    className="flex items-center justify-between w-full p-6 text-left hover:bg-white/5 light:hover:bg-[#5c3d2e]/[0.05] transition-colors"
+                    className="flex items-center justify-between w-full p-6 text-left hover:bg-white/5 light:hover:bg-[#5c3d2e]/5 transition-colors"
                   >
                     <span className="font-semibold text-lg light:text-[#2b1d14]">{item.q}</span>
                     <ChevronDown className={cn("w-5 h-5 transition-transform text-zinc-500 light:text-[#7d614c]", activeFaq === i ? "rotate-180" : "")} aria-hidden="true" />
@@ -443,11 +452,12 @@ export default function Home() {
             <div className="col-span-2 md:col-span-1">
               <div className="flex items-center gap-2 mb-6">
               <div className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden">
-                  <img
+                  <Image
                     src="/Livecollab.svg"
                     alt="LiveCollab logo"
                     width={24}
                     height={24}
+                    unoptimized
                     className="w-6 h-6 object-contain select-none"
                   />
                 </div>
@@ -498,7 +508,7 @@ export default function Home() {
               href="https://github.com/0xqubit5/LiveCollab"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/20 hover:bg-white/[0.09] hover:text-white light:border-[#5c3d2e]/20 light:bg-[#5c3d2e]/[0.07] light:text-[#4a2e1b] light:hover:border-[#5c3d2e]/35 light:hover:bg-[#5c3d2e]/[0.14] light:hover:text-[#2b1d14] transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/4 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/20 hover:bg-white/9 hover:text-white light:border-[#5c3d2e]/20 light:bg-[#5c3d2e]/7 light:text-[#4a2e1b] light:hover:border-[#5c3d2e]/35 light:hover:bg-[#5c3d2e]/14 light:hover:text-[#2b1d14] transition-colors"
             >
               <svg
                 className="h-3.5 w-3.5 shrink-0"

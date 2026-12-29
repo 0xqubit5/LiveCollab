@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -80,11 +81,6 @@ function GitHubIcon({ className }: { className?: string }) {
     </svg>
   );
 }
-
-const AUTH_TABS = [
-  { mode: "sign-in", label: "Sign In" },
-  { mode: "sign-up", label: "Create Account" },
-] as const;
 
 const OAUTH_PROVIDERS = [
   { id: "google", label: "Google", envPrefix: "GOOGLE", Icon: GoogleIcon },
@@ -335,13 +331,13 @@ export default function AuthCard({
     <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#050505] px-4 py-12 text-zinc-100 selection:bg-indigo-500/30">
       {/* Background glow */}
       <div className="pointer-events-none fixed inset-0">
-        <div className="absolute left-1/2 top-1/4 h-[460px] w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-600/15 blur-[130px]" />
-        <div className="absolute bottom-0 right-1/4 h-[320px] w-[520px] rounded-full bg-purple-600/10 blur-[120px]" />
+        <div className="absolute left-1/2 top-1/4 h-115 w-190 -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-600/15 blur-[130px]" />
+        <div className="absolute bottom-0 right-1/4 h-80 w-130 rounded-full bg-purple-600/10 blur-[120px]" />
       </div>
 
       <Link
         href="/"
-        className="absolute left-6 top-6 z-10 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-400 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
+        className="absolute left-6 top-6 z-10 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/3 px-3 py-1.5 text-xs font-medium text-zinc-400 backdrop-blur-md transition-colors hover:border-white/20 hover:bg-white/8 hover:text-white"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         Back to home
@@ -359,11 +355,13 @@ export default function AuthCard({
           className="mb-6 flex items-center justify-center gap-2"
           aria-label="LiveCollab Home"
         >
-          <img
+          <Image
             src="/Livecollab.svg"
             alt="LiveCollab logo"
             width={32}
             height={32}
+            preload
+            unoptimized
             className="h-8 w-8 object-contain"
           />
           <span className="text-xl font-bold tracking-tight text-white">
@@ -398,8 +396,8 @@ export default function AuthCard({
                     }
                     className={`group flex h-11 items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${
                       enabled
-                        ? "border-white/15 bg-white/[0.04] text-zinc-100 hover:border-white/25 hover:bg-white/[0.09] active:scale-[0.98]"
-                        : "border-dashed border-white/15 bg-white/[0.02] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
+                        ? "border-white/15 bg-white/4 text-zinc-100 hover:border-white/25 hover:bg-white/9 active:scale-[0.98]"
+                        : "border-dashed border-white/15 bg-white/2 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                     }`}
                   >
                     {oauthLoading === id ? (
@@ -460,7 +458,7 @@ export default function AuthCard({
             disabled={anyBusy}
             aria-expanded={isEmailOpen}
             aria-controls="auth-email-form"
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/4 px-4 text-sm font-medium text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Sign in with Email</span>
@@ -530,11 +528,11 @@ export default function AuthCard({
                     icon={Lock}
                     type={showPassword ? "text" : "password"}
                     autoComplete={isSignIn ? "current-password" : "new-password"}
-                    placeholder={isSignIn ? "Enter your password" : "Min. 8 characters"}
+                    placeholder={isSignIn ? "Enter your password" : "Min. 6 characters"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={anyBusy}
-                    minLength={8}
+                    minLength={6}
                     labelAction={
                       isSignIn && (
                         <button
@@ -576,7 +574,7 @@ export default function AuthCard({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     disabled={anyBusy}
-                    minLength={8}
+                    minLength={6}
                   />
                 )}
 

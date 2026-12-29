@@ -83,7 +83,7 @@ export default function Chat({ roomId, socket, userName }: ChatProps) {
                             </span>
                             <span className="text-[10px] text-zinc-600 tabular-nums">{msg.timestamp}</span>
                         </div>
-                        <div className={`px-3 py-2 rounded-xl text-sm max-w-[90%] break-words ${msg.sender === userName
+                        <div className={`px-3 py-2 rounded-xl text-sm max-w-[90%] wrap-break-word ${msg.sender === userName
                                 ? 'bg-indigo-600/20 text-indigo-100 rounded-tr-none border border-indigo-500/20'
                                 : 'bg-white/5 text-zinc-300 rounded-tl-none border border-white/5'
                             }`}>

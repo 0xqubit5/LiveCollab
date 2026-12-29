@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, LogOut, Shield } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth-client";
@@ -95,12 +96,15 @@ export default function UserMenu() {
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] py-1.5 pl-1.5 pr-3 text-sm font-medium text-zinc-100 transition-colors hover:border-white/20 hover:bg-white/[0.1] light:border-[#5c3d2e]/20 light:bg-[#5c3d2e]/[0.07] light:text-[#2b1d14] light:hover:border-[#5c3d2e]/35 light:hover:bg-[#5c3d2e]/[0.14] cursor-pointer"
+        className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3 text-sm font-medium text-zinc-100 transition-colors hover:border-white/20 hover:bg-white/10 light:border-[#5c3d2e]/20 light:bg-[#5c3d2e]/7 light:text-[#2b1d14] light:hover:border-[#5c3d2e]/35 light:hover:bg-[#5c3d2e]/14 cursor-pointer"
       >
         {user.image ? (
-          <img
+          <Image
             src={user.image}
             alt={user.name || "User avatar"}
+            width={28}
+            height={28}
+            unoptimized
             referrerPolicy="no-referrer"
             className="h-7 w-7 rounded-full object-cover"
           />
@@ -109,7 +113,7 @@ export default function UserMenu() {
             {initial}
           </span>
         )}
-        <span className="hidden max-w-[120px] truncate sm:inline">
+        <span className="hidden max-w-30 truncate sm:inline">
           {shortName}
         </span>
         <ChevronDown
@@ -138,7 +142,7 @@ export default function UserMenu() {
                 href="/admin"
                 role="menuitem"
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-zinc-200 light:text-[#3a2417] transition-colors hover:bg-white/[0.08] hover:text-white light:hover:bg-[#5c3d2e]/10 light:hover:text-[#2b1d14]"
+                className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-zinc-200 light:text-[#3a2417] transition-colors hover:bg-white/8 hover:text-white light:hover:bg-[#5c3d2e]/10 light:hover:text-[#2b1d14]"
               >
                 <Shield className="h-3.5 w-3.5 text-indigo-400 light:text-[#6f4528]" aria-hidden="true" />
                 Admin Dashboard
