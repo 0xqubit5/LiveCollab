@@ -51,7 +51,6 @@ interface CodeEditorProps {
 
 const DEFAULT_CURSOR_COLOR = '#10b981';
 const HEX_6_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
-const HEX_3_COLOR_REGEX = /^#[0-9a-fA-F]{3}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null;
@@ -87,7 +86,7 @@ function escapeCssString(value: string): string {
     return value
         .replace(/\\/g, '\\\\')
         .replace(/"/g, '\\"')
-        .replace(/\r\n|\r|\n/g, ' ');
+        .replace(/\r\n|\r|\n|\f/g, ' ');
 }
 
 function sanitizeHexColor(color: string): string {
@@ -95,13 +94,7 @@ function sanitizeHexColor(color: string): string {
 }
 
 function hexToRgba(hex: string, alpha: number): string {
-    let normalized = DEFAULT_CURSOR_COLOR;
-    if (HEX_6_COLOR_REGEX.test(hex)) {
-        normalized = hex;
-    } else if (HEX_3_COLOR_REGEX.test(hex)) {
-        const [, r, g, b] = hex;
-        normalized = `#${r}${r}${g}${g}${b}${b}`;
-    }
+    const normalized = sanitizeHexColor(hex);
     const r = parseInt(normalized.slice(1, 3), 16);
     const g = parseInt(normalized.slice(3, 5), 16);
     const b = parseInt(normalized.slice(5, 7), 16);

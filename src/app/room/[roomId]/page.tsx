@@ -100,7 +100,7 @@ export default function RoomPage() {
         const handleSyncFiles = (serverFiles: Record<string, RoomFile>) => {
             if (serverFiles && Object.keys(serverFiles).length > 0) {
                 setFiles(serverFiles);
-                if (!serverFiles[activeFileRef.current]) {
+                if (!Object.hasOwn(serverFiles, activeFileRef.current)) {
                     const firstFile = Object.keys(serverFiles)[0];
                     setActiveFile(firstFile);
                     setOpenFiles((prev) => (prev.includes(firstFile) ? prev : [...prev, firstFile]));

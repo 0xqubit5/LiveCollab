@@ -103,8 +103,18 @@ const startServer = (port: number) => {
         });
 
         // Store room state keyed by roomId and track joined rooms per socket for O(1) cleanup
+        const EMPTY_ROOM_TTL_MS = 5 * 60_000;
         const rooms = new Map<string, RoomData>();
         const socketRooms = new Map<string, Set<string>>();
+        const emptyRoomTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+        const clearEmptyRoomTimer = (roomId: string) => {
+            const timer = emptyRoomTimers.get(roomId);
+            if (timer) {
+                clearTimeout(timer);
+                emptyRoomTimers.delete(roomId);
+            }
+        };
 
         const leaveRoom = (socketId: string, roomId: string) => {
             const room = rooms.get(roomId);
@@ -113,7 +123,16 @@ const startServer = (port: number) => {
             delete room.users[socketId];
             const remainingUsers = Object.values(room.users);
             if (remainingUsers.length === 0) {
-                rooms.delete(roomId);
+                clearEmptyRoomTimer(roomId);
+                const timer = setTimeout(() => {
+                    emptyRoomTimers.delete(roomId);
+                    const current = rooms.get(roomId);
+                    if (current && Object.keys(current.users).length === 0) {
+                        rooms.delete(roomId);
+                    }
+                }, EMPTY_ROOM_TTL_MS);
+                timer.unref?.();
+                emptyRoomTimers.set(roomId, timer);
             } else {
                 io.to(roomId).emit("active-users", remainingUsers);
             }
@@ -139,6 +158,7 @@ const startServer = (port: number) => {
                         joinedRooms.delete(prevRoomId);
                     }
                 }
+                clearEmptyRoomTimer(roomId);
                 joinedRooms.add(roomId);
                 socketRooms.set(socket.id, joinedRooms);
 

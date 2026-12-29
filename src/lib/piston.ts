@@ -38,6 +38,9 @@ const isPistonExecuteResponse = (data: unknown): data is PistonExecuteResponse =
     if ("output" in run && run.output !== undefined && typeof run.output !== "string") {
         return false;
     }
+    if ("stderr" in run && run.stderr !== undefined && typeof run.stderr !== "string") {
+        return false;
+    }
     return true;
 };
 

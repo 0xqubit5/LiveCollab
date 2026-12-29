@@ -272,7 +272,8 @@ export default function Sidebar({
                 link.download = "LiveCollab-project.zip";
                 link.click();
             } finally {
-                URL.revokeObjectURL(url);
+                // Defer revocation so browsers finish reading the blob URL after click()
+                setTimeout(() => URL.revokeObjectURL(url), 0);
             }
         } catch (error) {
             console.error('Failed to download project zip:', error);

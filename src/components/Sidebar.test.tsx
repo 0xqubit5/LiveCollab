@@ -276,7 +276,9 @@ describe("Sidebar", () => {
         download: "LiveCollab-project.zip",
         href: "blob:livecollab-zip",
       });
-      expect(revokeObjectURL).toHaveBeenCalledWith("blob:livecollab-zip");
+      await waitFor(() => {
+        expect(revokeObjectURL).toHaveBeenCalledWith("blob:livecollab-zip");
+      });
 
       const zip = await JSZip.loadAsync(blob);
       expect(Object.keys(zip.files)).toContain("main.js");

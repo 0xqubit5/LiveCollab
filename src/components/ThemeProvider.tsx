@@ -47,8 +47,12 @@ function readStoredTheme(): Theme {
   if (typeof window === "undefined") {
     return "dark";
   }
-  const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
-  return savedTheme === "light" || savedTheme === "dark" ? savedTheme : "dark";
+  try {
+    const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return savedTheme === "light" || savedTheme === "dark" ? savedTheme : "dark";
+  } catch {
+    return "dark";
+  }
 }
 
 function subscribeTheme(listener: () => void) {

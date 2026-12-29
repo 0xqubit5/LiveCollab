@@ -53,9 +53,9 @@ export default function Chat({ roomId, socket, userName }: ChatProps) {
 
     const sendMessage = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!newMessage.trim()) return;
+        if (!newMessage.trim() || !socket) return;
 
-        socket?.emit('chat-message', { roomId, message: newMessage, userName });
+        socket.emit('chat-message', { roomId, message: newMessage, userName });
         setNewMessage("");
     };
 
